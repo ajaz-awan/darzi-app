@@ -1,0 +1,108 @@
+import type { Customer, Order } from "./types";
+
+// Local-first sync, last-write-wins on updatedAt. Pure logic so it can be tested
+// without a browser or a real Supabase project.
+
+export type CustomerRow = Omit<Customer, "photo">;
+export type OrderRow = Omit<Order, "voice">;
+
+export interface Store {
+  customers(): Promise<Customer[]>;
+  orders(): Promise<Order[]>;
+  putCustomer(c: Customer): Promise<void>;
+  putOrder(o: Order): Promise<void>;
+}
+
+export interface Remote {
+  pullCustomers(since: number): Promise<CustomerRow[]>;
+  pullOrders(since: number): Promise<OrderRow[]>;
+  upsertCustomer(r: CustomerRow): Promise<void>;
+  upsertOrder(r: OrderRow): Promise<void>;
+  upload(path: string, blob: Blob): Promise<void>;
+  download(path: string): Promise<Blob>;
+}
+
+export interface SyncResult {
+  pulled: number;
+  pushed: number;
+  since: number; // store and pass to the next sync
+}
+
+const SKEW_MS = 60_000; // re-look a little into the past to tolerate clock differences
+
+const strip = <T extends { photo?: Blob; voice?: Blob }>(x: T) => {
+  const { photo: _p, voice: _v, ...row } = x as T & { photo?: Blob; voice?: Blob };
+  return row;
+};
+
+export async function syncNow(store: Store, remote: Remote, since: number, uid: string): Promise<SyncResult> {
+  const started = Date.now();
+  const win = Math.max(0, since - SKEW_MS);
+  let pulled = 0;
+  let pushed = 0;
+
+  const [rc, ro] = await Promise.all([remote.pullCustomers(win), remote.pullOrders(win)]);
+  const lc = new Map((await store.customers()).map((c) => [c.id, c]));
+  const lo = new Map((await store.orders()).map((o) => [o.id, o]));
+  const fresh = new Set<string>(); // just pulled: don't echo straight back
+
+  for (const r of rc) {
+    const l = lc.get(r.id);
+    if (l && r.updatedAt <= l.updatedAt) continue;
+    const photo = r.photoPath
+      ? l?.photo && l.photoPath === r.photoPath
+        ? l.photo
+        : await remote.download(r.photoPath)
+      : undefined;
+    const merged: Customer = { ...r, photo };
+    await store.putCustomer(merged);
+    lc.set(r.id, merged);
+    fresh.add("c" + r.id);
+    pulled++;
+  }
+  for (const r of ro) {
+    const l = lo.get(r.id);
+    if (l && r.updatedAt <= l.updatedAt) continue;
+    const voice = r.voicePath
+      ? l?.voice && l.voicePath === r.voicePath
+        ? l.voice
+        : await remote.download(r.voicePath)
+      : undefined;
+    const merged: Order = { ...r, voice };
+    await store.putOrder(merged);
+    lo.set(r.id, merged);
+    fresh.add("o" + r.id);
+    pulled++;
+  }
+
+  for (const c of lc.values()) {
+    const needsMedia = !!c.photo && !c.photoPath;
+    if (fresh.has("c" + c.id) && !needsMedia) continue;
+    if (c.updatedAt < since && !needsMedia) continue;
+    let next = c;
+    if (c.photo && !c.photoPath) {
+      const path = `${uid}/customers/${c.id}`;
+      await remote.upload(path, c.photo);
+      next = { ...c, photoPath: path };
+      await store.putCustomer(next);
+    }
+    await remote.upsertCustomer(strip(next));
+    pushed++;
+  }
+  for (const o of lo.values()) {
+    const needsMedia = !!o.voice && !o.voicePath;
+    if (fresh.has("o" + o.id) && !needsMedia) continue;
+    if (o.updatedAt < since && !needsMedia) continue;
+    let next = o;
+    if (o.voice && !o.voicePath) {
+      const path = `${uid}/orders/${o.id}`;
+      await remote.upload(path, o.voice);
+      next = { ...o, voicePath: path };
+      await store.putOrder(next);
+    }
+    await remote.upsertOrder(strip(next));
+    pushed++;
+  }
+
+  return { pulled, pushed, since: started };
+}
