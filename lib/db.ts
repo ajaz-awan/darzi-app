@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Customer, Order } from "./types";
 import { blobToDataUrl, dataUrlToBlob } from "./util";
+import { decryptBackup, encryptBackup, isEncryptedBackup } from "./crypt";
 import { MAX_BACKUP_BYTES, MAX_RECORDS, cleanCustomer, cleanOrder, isDataUrl } from "./validate";
 
 export const SHOP_KEY = "darzi-shop-name";
@@ -51,7 +52,8 @@ interface BackupFile {
   orders: (Omit<Order, "voice" | "updatedAt"> & { voice?: string; updatedAt?: number })[];
 }
 
-export async function exportAll(): Promise<Blob> {
+/** With a password the file is locked (AES) and can only be restored with that password. */
+export async function exportAll(password?: string): Promise<Blob> {
   const [customers, orders] = await Promise.all([getCustomers(), getOrders()]);
   const data: BackupFile = {
     app: "darzi",
@@ -71,12 +73,14 @@ export async function exportAll(): Promise<Blob> {
       })),
     ),
   };
-  return new Blob([JSON.stringify(data)], { type: "application/json" });
+  const json = new Blob([JSON.stringify(data)], { type: "application/json" });
+  return password ? encryptBackup(json, password) : json;
 }
 
-export async function importAll(file: File): Promise<number> {
+export async function importAll(file: File, password?: string): Promise<number> {
   if (file.size > MAX_BACKUP_BYTES) throw new Error("too big");
-  const data = JSON.parse(await file.text()) as BackupFile;
+  const text = (await isEncryptedBackup(file)) ? await decryptBackup(file, password) : await file.text();
+  const data = JSON.parse(text) as BackupFile;
   if (data.app !== "darzi" || !Array.isArray(data.customers) || !Array.isArray(data.orders))
     throw new Error("bad backup");
   if (data.customers.length + data.orders.length > MAX_RECORDS) throw new Error("too many records");

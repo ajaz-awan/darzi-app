@@ -146,3 +146,10 @@ audio{width:100%}
 .key{height:66px;border-radius:18px;font-size:30px;font-weight:700;background:var(--card);border:1px solid var(--line);color:var(--ink);display:flex;align-items:center;justify-content:center}
 .key:active{background:var(--tint)}
 .key[disabled]{opacity:.5}
+
+/* ---------- voice typing ---------- */
+.withmic{display:flex;gap:8px;align-items:center}
+.withmic .inp{flex:1;min-width:0}
+.micbtn{width:54px;height:54px;flex:none;border-radius:12px;border:0;background:var(--tint);color:var(--navy);display:flex;align-items:center;justify-content:center}
+.micbtn.on{background:var(--bad);color:#fff;animation:micpulse 1s ease-in-out infinite}
+@keyframes micpulse{50%{opacity:.6}}

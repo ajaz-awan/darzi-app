@@ -8,6 +8,9 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build && npm start
 npx tsx tests/sync.test.ts   # sync logic tests (no network needed)
+npx tsx tests/crypt.test.ts  # backup encryption tests
+# browser tests (Playwright; start `npm start -- -p 3100` first): tests/phone.mjs i18n.mjs security.mjs lock.mjs voice.mjs backup.mjs
+# cloud tests use a fake Supabase: build with NEXT_PUBLIC_SUPABASE_URL=https://fake.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=x, then run tests/cloud.mjs and tests/reset.mjs
 ```
 
 ## Settings
@@ -23,6 +26,16 @@ Language and theme are remembered per phone. English switches the layout to left
 6. In the app: top button (floppy icon) -> "کلاؤڈ بیک اپ" -> create an account once on the tailor's phone.
    After that every change syncs by itself when internet is available. New phone: log in with the same email/password.
 
+7. **Forgot-password emails** need the site address: Supabase -> Authentication -> URL Configuration ->
+   set **Site URL** to your Vercel address (e.g. `https://darzi-app-six.vercel.app`) and add Redirect URLs
+   `https://darzi-app-six.vercel.app/**` and `http://localhost:3000/**`. Without this the email link points to localhost.
+   (Supabase's built-in email sender is limited to a few emails per hour, enough for this app.)
+
+### Forgot password / email, other phones
+- **Forgot password:** Settings -> cloud card -> type the email -> "Forgot password?" -> open the link in the email -> choose a new password. Works on any phone.
+- **Forgot the email itself:** the email is shown in Settings on any phone that is still logged in. Otherwise the owner finds it in Supabase -> Authentication -> Users and can send a reset from there. Write the login email on paper too.
+- **New phone:** open the app link, install it, log in with the same email and password; the records come down by themselves. A backup file also restores on any phone without an account.
+
 Free-tier note: a Supabase project that is not used for a long time gets paused; opening the app regularly avoids that.
 
 ## Deploy (Vercel, free)
@@ -32,9 +45,14 @@ HTTPS is required for the microphone and for installing the app.
 ## Install on the phone
 Open the Vercel link in Chrome (Android) -> menu -> "Add to Home screen" / "Install app".
 
+## Voice typing
+A mic button next to the customer name (new order) and next to search types what you say. It uses the browser's own
+speech recognition (Chrome on Android), needs internet, and the button is hidden where the browser lacks it.
+Urdu UI listens in Urdu, English UI in English.
+
 ## Backups
 Two layers: automatic cloud sync (if configured) and a manual file backup (top button) that
-includes photos and voice notes. Share the file to WhatsApp / Drive weekly; the app reminds after 7 days.
+includes photos and voice notes. You can protect the file with a password (Settings -> "Backup file password"); then the same password is needed to restore, and a forgotten password cannot be recovered. Share the file to WhatsApp / Drive weekly; the app reminds after 7 days.
 
 ## Security notes
 - No secrets in the code. The Supabase `anon` key is public by design; access is enforced by the row-level-security policies in `supabase/schema.sql` (each user only reads/writes rows and files under their own user id).

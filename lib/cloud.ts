@@ -17,6 +17,20 @@ export async function currentUser() {
 export const signIn = (email: string, password: string) => sb().auth.signInWithPassword({ email, password });
 export const signUp = (email: string, password: string) => sb().auth.signUp({ email, password });
 export const signOut = () => sb().auth.signOut();
+/** Sends a "set a new password" email. The link brings the person back to this app. */
+export const sendReset = (email: string) => sb().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+export const setNewPassword = (password: string) => sb().auth.updateUser({ password });
+/**
+ * Calls `cb` when the person opens the link from the reset email (the browser is then logged in
+ * for a moment so a new password can be set). Returns an unsubscribe function.
+ */
+export function onRecovery(cb: (userId: string) => void) {
+  if (!cloudConfigured) return () => {};
+  const { data } = sb().auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY" && session) cb(session.user.id);
+  });
+  return () => data.subscription.unsubscribe();
+}
 
 // ---- row mapping (camelCase <-> snake_case) ----
 const cOut = (uid: string, r: CustomerRow) => ({

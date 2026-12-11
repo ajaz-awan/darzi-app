@@ -68,6 +68,12 @@ const ur = {
   "s.out.hint": "ریکارڈ مٹانے سے پہلے آخری بار سنک ہوتا ہے، اور وہ کلاؤڈ میں محفوظ رہتا ہے۔", "s.out.fail": "سنک نہیں ہو سکا، ریکارڈ نہیں مٹایا گیا",
   "s.err.otheracc": "اس فون کا ریکارڈ کسی اور اکاؤنٹ کا ہے۔ پہلے اس اکاؤنٹ سے لاگ آؤٹ کر کے ریکارڈ مٹائیں۔",
   "s.err.pw8": "پاس ورڈ کم از کم 8 حروف کا رکھیں", "s.pw.hint": "نیا اکاؤنٹ بنانے کے لیے پاس ورڈ کم از کم 8 حروف کا ہو۔",
+  "mic.aria": "آواز سے لکھیں", "mic.stop": "رکیں", "mic.net": "آواز سے لکھنے کے لیے انٹرنیٹ چاہیے", "mic.none": "کچھ سنائی نہیں دیا، دوبارہ بولیں",
+  "s.forgot": "پاس ورڈ بھول گئے؟", "s.reset.sent": "ای میل بھیج دی گئی ہے۔ اس میں دیے لنک کو دبائیں۔", "s.reset.fail": "ای میل نہیں بھیجی جا سکی، بعد میں کوشش کریں",
+  "s.pw.new": "نیا پاس ورڈ", "s.pw.new.hint": "نیا پاس ورڈ لکھیں (کم از کم 8 حروف)۔ اس کے بعد اسی ای میل اور نئے پاس ورڈ سے کسی بھی فون پر لاگ ان ہو سکتا ہے۔",
+  "s.pw.changed": "پاس ورڈ بدل گیا", "s.pw.fail": "پاس ورڈ نہیں بدل سکا، دوبارہ کوشش کریں",
+  "s.bpw": "بیک اپ فائل کا پاس ورڈ (اختیاری)", "s.bpw.hint": "لکھیں گے تو فائل اسی پاس ورڈ سے لاک ہو گی، اور بحال کرتے وقت بھی یہی لکھنا ہو گا۔ پاس ورڈ بھول گئے تو فائل نہیں کھلے گی۔",
+  "s.bpw.short": "فائل کا پاس ورڈ کم از کم 6 حروف کا ہو", "s.bpw.need": "یہ فائل لاک ہے، اوپر اس کا پاس ورڈ لکھیں", "s.bpw.wrong": "فائل کا پاس ورڈ غلط ہے",
 } as const;
 
 export type Key = keyof typeof ur;
@@ -134,6 +140,12 @@ const en: Record<Key, string> = {
   "s.out.hint": "Before erasing, one last sync runs and the records stay safe in the cloud.", "s.out.fail": "Could not sync, records were not erased",
   "s.err.otheracc": "The records on this phone belong to another account. Log out of that account and erase the records first.",
   "s.err.pw8": "Use a password of at least 8 characters", "s.pw.hint": "A new account needs a password of at least 8 characters.",
+  "mic.aria": "Speak to type", "mic.stop": "Stop", "mic.net": "Voice typing needs internet", "mic.none": "Didn't hear anything, try again",
+  "s.forgot": "Forgot password?", "s.reset.sent": "Email sent. Tap the link in it.", "s.reset.fail": "Could not send the email, try again later",
+  "s.pw.new": "New password", "s.pw.new.hint": "Enter a new password (at least 8 characters). Then you can log in on any phone with the same email and the new password.",
+  "s.pw.changed": "Password changed", "s.pw.fail": "Could not change the password, try again",
+  "s.bpw": "Backup file password (optional)", "s.bpw.hint": "If you type one, the file is locked with it and you must type the same password to restore. If you forget it the file cannot be opened.",
+  "s.bpw.short": "File password must be at least 6 characters", "s.bpw.need": "This file is locked, type its password above", "s.bpw.wrong": "Wrong file password",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { ur, en };

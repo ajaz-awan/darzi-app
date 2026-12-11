@@ -6,9 +6,11 @@ import NewOrder from "./NewOrder";
 import OrderSheet from "./OrderSheet";
 import BackupSheet, { BACKUP_KEY } from "./BackupSheet";
 import LockScreen from "./LockScreen";
+import MicButton from "./MicButton";
+import NewPassword from "./NewPassword";
 import { Avatar, Sheet, StatusPill, statusOf } from "./parts";
 import { SHOP_KEY, getCustomers, getOrders, putCustomer, putOrder } from "@/lib/db";
-import { runPurge, runSync } from "@/lib/cloud";
+import { onRecovery, runPurge, runSync, signOut, storedUid } from "@/lib/cloud";
 import { useI18n } from "@/lib/i18n";
 import { LOCK_AFTER_MS, hasPin } from "@/lib/lock";
 import type { Customer, Order } from "@/lib/types";
@@ -33,6 +35,7 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
   const [locked, setLocked] = useState(() => hasPin());
+  const [recovering, setRecovering] = useState(false);
   useEffect(() => {
     let away = 0;
     const vis = () => {
@@ -57,6 +60,21 @@ export default function App() {
     setMsg(m);
     setTimeout(() => setMsg(""), 2400);
   }, []);
+
+  useEffect(
+    () =>
+      onRecovery((uid) => {
+        const own = storedUid();
+        if (own && own !== uid) {
+          // this phone holds another account's records: never mix them
+          signOut().catch(() => {});
+          toast(tRef.current("s.err.otheracc"));
+          return;
+        }
+        setRecovering(true);
+      }),
+    [toast],
+  );
 
   const refresh = useCallback(async () => {
     const [c, o] = await Promise.all([getCustomers(), getOrders()]);
@@ -211,7 +229,10 @@ export default function App() {
 
         {ready && tab === "customers" && (
           <>
-            <input className="inp" placeholder={t("search.ph")} aria-label={t("search.aria")} value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="withmic">
+              <input className="inp" placeholder={t("search.ph")} aria-label={t("search.aria")} value={q} onChange={(e) => setQ(e.target.value)} />
+              <MicButton onText={setQ} toast={toast} />
+            </div>
             {list.length === 0 && <div className="empty">{t("empty.customers")}</div>}
             {list.map((c) => {
               const bal = balanceOf(c.id);
@@ -287,6 +308,7 @@ export default function App() {
       )}
 
       {backup && <BackupSheet onClose={() => setBackup(false)} onRestored={() => { readShop(); refresh().then(() => scheduleSync()); }} onSync={doSync} syncing={syncing} shop={shop} onShop={saveShop} toast={toast} />}
+      {recovering && <NewPassword toast={toast} onDone={() => { setRecovering(false); scheduleSync(); }} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

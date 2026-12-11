@@ -4,8 +4,9 @@ import Icon from "./Icon";
 import { Sheet } from "./parts";
 import PinSetup from "./PinSetup";
 import { exportAll, importAll, wipeLocal } from "@/lib/db";
-import { cloudConfigured, currentUser, readSince, runSync, signIn, signOut, signUp, storedUid } from "@/lib/cloud";
+import { cloudConfigured, currentUser, readSince, runSync, sendReset, signIn, signOut, signUp, storedUid } from "@/lib/cloud";
 import { useI18n, type Lang, type Theme } from "@/lib/i18n";
+import { MIN_BACKUP_PW } from "@/lib/crypt";
 import { ymd } from "@/lib/util";
 
 export const BACKUP_KEY = "darzi-last-backup";
@@ -36,6 +37,7 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
   const [pw, setPw] = useState("");
   const [name, setName] = useState(shop);
   const [askOut, setAskOut] = useState(false);
+  const [bpw, setBpw] = useState("");
   const [, bump] = useState(0);
 
   useEffect(() => {
@@ -43,10 +45,11 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
   }, []);
 
   async function backup() {
+    if (bpw && bpw.length < MIN_BACKUP_PW) return toast(t("s.bpw.short"));
     setBusy(true);
     try {
-      const blob = await exportAll();
-      const file = new File([blob], `darzi-backup-${ymd(new Date())}.json`, { type: "application/json" });
+      const blob = await exportAll(bpw || undefined);
+      const file = new File([blob], `darzi-backup-${ymd(new Date())}.${bpw ? "darzi" : "json"}`, { type: bpw ? "application/octet-stream" : "application/json" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: t("s.share.title") });
       } else {
@@ -70,12 +73,13 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
     if (!f) return;
     setBusy(true);
     try {
-      const n = await importAll(f);
+      const n = await importAll(f, bpw || undefined);
       toast(t("s.restored", { n }));
       onRestored();
       onClose();
-    } catch {
-      toast(t("s.badfile"));
+    } catch (e) {
+      const m = (e as Error).message;
+      toast(t(m === "password" ? "s.bpw.need" : m === "wrong password" ? "s.bpw.wrong" : "s.badfile"));
     } finally {
       setBusy(false);
     }
@@ -102,6 +106,20 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
       bump((n) => n + 1);
     } catch {
       toast(t("s.err.login"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function forgot() {
+    if (!email.trim()) return toast(t("s.err.cred"));
+    setBusy(true);
+    try {
+      const { error } = await sendReset(email.trim());
+      if (error) throw error;
+      toast(t("s.reset.sent"));
+    } catch {
+      toast(t("s.reset.fail"));
     } finally {
       setBusy(false);
     }
@@ -200,6 +218,7 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
               <p className="hint">{t("s.pw.hint")}</p>
               <button type="button" className="btn n" disabled={busy} onClick={() => login(false)}>{t("s.login")}</button>
               <button type="button" className="btn l sm" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={() => login(true)}>{t("s.signup")}</button>
+              <button type="button" className="btn l sm" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={forgot}>{t("s.forgot")}</button>
             </>
           )}
         </section>
@@ -208,9 +227,14 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
       <section className="card">
         <h2>{t("s.file")}</h2>
         <p className="hint">{t("s.file.hint")}</p>
+        <div>
+          <label className="lbl" htmlFor="bkpw">{t("s.bpw")}</label>
+          <input id="bkpw" className="inp" dir="ltr" type="password" autoComplete="off" value={bpw} onChange={(e) => setBpw(e.target.value)} />
+          <p className="hint" style={{ marginTop: 6 }}>{t("s.bpw.hint")}</p>
+        </div>
         <button type="button" className="btn o" disabled={busy} onClick={backup}><Icon n="upload" />{t("s.backup")}</button>
         <button type="button" className="btn l" disabled={busy} onClick={() => fileRef.current?.click()}><Icon n="download" />{t("s.restore")}</button>
-        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => restore(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept="application/json,application/octet-stream,.json,.darzi" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; restore(f); }} />
       </section>
     </Sheet>
   );

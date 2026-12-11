@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
+import MicButton from "./MicButton";
 import MeasureGrid from "./MeasureGrid";
 import { VoicePlayer, useBlobUrl, useRecorder } from "./parts";
 import { useI18n } from "@/lib/i18n";
@@ -122,7 +123,10 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
             <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
               <div>
                 <label className="lbl" htmlFor="nm">{t("f.name")}</label>
-                <input id="nm" className="inp" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("f.name.ph")} />
+                <div className="withmic">
+                  <input id="nm" className="inp" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("f.name.ph")} />
+                  <MicButton onText={setName} toast={toast} />
+                </div>
               </div>
               <div>
                 <label className="lbl" htmlFor="ph">{t("f.phone")}</label>
