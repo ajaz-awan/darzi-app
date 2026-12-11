@@ -1,0 +1,199 @@
+"use client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+
+export type Lang = "ur" | "en";
+export type Theme = "light" | "dark" | "auto";
+export const LANG_KEY = "darzi-lang";
+export const THEME_KEY = "darzi-theme";
+
+const ur = {
+  "app.name": "درزی",
+  "title.today": "آج کی ڈیلیوری", "title.new": "نیا آرڈر", "title.customers": "گاہک", "title.pending": "باقی رقم",
+  "nav.today": "آج", "nav.new": "نیا آرڈر", "nav.customers": "گاہک", "nav.pending": "باقی رقم",
+  "settings": "ترتیبات", "close": "بند کریں", "back": "رہنے دیں",
+  "pending.total": "کل باقی رقم", "rs": "روپے",
+  "banner.shop": "اپنی دکان کا نام لکھیں",
+  "banner.backup": "ریکارڈ کا بیک اپ بنا لیں (ایک ہفتے سے زیادہ ہو گیا)",
+  "stat.ready": "تیار", "stat.sewing": "سلائی جاری", "stat.late": "لیٹ",
+  "list.title": "ڈیلیوری کی فہرست",
+  "empty.orders": "ابھی کوئی آرڈر نہیں۔\nنیچے \"نیا آرڈر\" دبائیں۔",
+  "pairs": "{n} جوڑے",
+  "search.ph": "نام یا نمبر سے تلاش کریں", "search.aria": "تلاش",
+  "empty.customers": "کوئی گاہک نہیں ملا۔",
+  "due.amount": "باقی {n}", "clear": "حساب صاف",
+  "empty.pending": "کوئی رقم باقی نہیں۔ الحمدللہ!",
+  "remind.aria": "واٹس ایپ یاددہانی",
+  "remind.msg": "السلام علیکم {name}، آپ کی {n} روپے رقم باقی ہے۔ شکریہ۔",
+  "paid.btn": "رقم مل گئی",
+  "cust.neworder": "اس کا نیا آرڈر",
+  "toast.saved": "محفوظ ہو گیا", "toast.deleted": "آرڈر مٹ گیا", "toast.synced": "کلاؤڈ سنک ہو گیا",
+  "toast.login": "پہلے لاگ ان کریں", "toast.syncfail": "سنک نہیں ہو سکا، انٹرنیٹ دیکھیں",
+  "status.sewing": "سلائی جاری", "status.ready": "تیار", "status.late": "لیٹ", "status.delivered": "ڈیلیور ہو گیا",
+  "due.today": "آج", "due.tomorrow": "کل", "due.in2": "پرسوں", "due.week": "ایک ہفتہ", "due.pick": "تاریخ چنیں", "due.late": "{n} دن سے لیٹ",
+  "f.customer": "گاہک", "f.choose": "گاہک چنیں", "f.newcust": "+ نیا گاہک",
+  "f.photo.aria": "گاہک کی تصویر", "f.photo": "تصویر", "f.name": "نام", "f.name.ph": "نام لکھیں", "f.phone": "فون نمبر",
+  "f.meas": "ناپ (انچ)", "f.count": "کتنے جوڑے؟", "f.less": "کم", "f.more": "زیادہ",
+  "f.voice.title": "ہدایات (آواز میں)", "f.rec.stop": "ریکارڈنگ بند کریں", "f.rec.start": "ہدایات ریکارڈ کریں",
+  "f.rec.live": "بول رہے ہیں… بند کرنے کے لیے دبائیں", "f.rec.idle": "دبا کر بولیں", "f.rec.hint": "کپڑا، رنگ، بٹن، ڈیزائن",
+  "f.voice.remove": "آواز ہٹائیں",
+  "f.delivery": "ڈیلیوری کب؟", "f.date": "تاریخ",
+  "f.amount": "رقم (روپے)", "f.total": "کل رقم", "f.advance": "ایڈوانس", "f.balance": "باقی", "f.save": "محفوظ کریں",
+  "err.photo": "تصویر نہیں لگ سکی", "err.mic": "مائیک کی اجازت دیں", "err.name": "گاہک کا نام لکھیں",
+  "m.length": "لمبائی", "m.chest": "چھاتی", "m.waist": "کمر", "m.shoulder": "کندھا", "m.sleeve": "بازو", "m.neck": "گلا", "m.shalwar": "شلوار", "m.paincha": "پائنچہ",
+  "m.dec": "{x} کم کریں", "m.inc": "{x} زیادہ کریں",
+  "o.call": "کال", "o.wa": "واٹس ایپ", "o.wa.msg": "السلام علیکم، آپ کا سوٹ تیار ہے۔",
+  "o.editm": "ناپ بدلیں", "o.editm.title": "ناپ بدلیں (انچ)", "o.savem": "ناپ محفوظ کریں",
+  "o.total": "کل", "o.paid": "ملے", "o.left": "باقی",
+  "o.recv.ph": "اتنی رقم ملی", "o.recv.aria": "ملی ہوئی رقم", "o.add": "جمع", "o.full": "پوری رقم مل گئی",
+  "o.delete": "آرڈر مٹائیں", "o.confirm": "یہ آرڈر مٹا دیں؟",
+  "s.shop.title": "دکان یا مالک کا نام", "s.shop.hint": "یہ نام ایپ کے اوپر دکھائی دے گا۔",
+  "s.shop.ph": "مثلاً علی ٹیلرز", "s.shop.aria": "دکان کا نام", "s.save": "محفوظ", "s.shop.saved": "نام محفوظ ہو گیا",
+  "s.lang": "زبان", "s.theme": "تھیم", "theme.light": "روشن", "theme.dark": "تاریک", "theme.auto": "خودکار",
+  "s.cloud": "کلاؤڈ بیک اپ (خودکار)", "s.last": "آخری سنک: {t}", "s.notsynced": "ابھی سنک نہیں ہوا",
+  "s.sync": "ابھی سنک کریں", "s.syncing": "سنک ہو رہا ہے…", "s.logout": "لاگ آؤٹ",
+  "s.cloud.hint": "ایک بار لاگ ان کریں۔ اس کے بعد ہر تبدیلی انٹرنیٹ ملتے ہی خود محفوظ ہو جائے گی اور فون بدلنے پر سب واپس آ جائے گا۔",
+  "s.email": "ای میل", "s.password": "پاس ورڈ", "s.login": "لاگ ان", "s.signup": "نیا اکاؤنٹ بنائیں",
+  "s.err.cred": "ای میل اور 6 حرف کا پاس ورڈ لکھیں", "s.confirm.mail": "ای میل پر آیا لنک کھولیں، پھر لاگ ان کریں", "s.err.login": "لاگ ان نہیں ہو سکا",
+  "s.file": "فائل بیک اپ", "s.file.hint": "سارا ریکارڈ (تصویریں اور آوازیں بھی) ایک فائل میں محفوظ ہو جاتا ہے۔ اسے واٹس ایپ یا گوگل ڈرائیو پر بھیج دیں۔",
+  "s.backup": "بیک اپ بنائیں", "s.restore": "بیک اپ سے بحال کریں",
+  "s.backup.ok": "بیک اپ بن گیا", "s.backup.fail": "بیک اپ نہیں بن سکا", "s.restored": "{n} آرڈر بحال ہو گئے", "s.badfile": "یہ بیک اپ فائل درست نہیں", "s.share.title": "درزی بیک اپ",
+} as const;
+
+export type Key = keyof typeof ur;
+
+const en: Record<Key, string> = {
+  "app.name": "Darzi",
+  "title.today": "Today's Deliveries", "title.new": "New Order", "title.customers": "Customers", "title.pending": "Pending Money",
+  "nav.today": "Today", "nav.new": "New order", "nav.customers": "Customers", "nav.pending": "Pending",
+  "settings": "Settings", "close": "Close", "back": "Cancel",
+  "pending.total": "Total pending", "rs": "Rs",
+  "banner.shop": "Add your shop name",
+  "banner.backup": "Make a backup of your records (more than a week old)",
+  "stat.ready": "Ready", "stat.sewing": "Sewing", "stat.late": "Late",
+  "list.title": "Delivery list",
+  "empty.orders": "No orders yet.\nTap \"New order\" below.",
+  "pairs": "{n} suit(s)",
+  "search.ph": "Search by name or number", "search.aria": "Search",
+  "empty.customers": "No customers found.",
+  "due.amount": "Due {n}", "clear": "All clear",
+  "empty.pending": "Nothing pending. All paid!",
+  "remind.aria": "WhatsApp reminder",
+  "remind.msg": "Hello {name}, Rs {n} is still pending. Thank you.",
+  "paid.btn": "Payment received",
+  "cust.neworder": "New order for this customer",
+  "toast.saved": "Saved", "toast.deleted": "Order deleted", "toast.synced": "Cloud synced",
+  "toast.login": "Please log in first", "toast.syncfail": "Sync failed, check internet",
+  "status.sewing": "Sewing", "status.ready": "Ready", "status.late": "Late", "status.delivered": "Delivered",
+  "due.today": "Today", "due.tomorrow": "Tomorrow", "due.in2": "In 2 days", "due.week": "1 week", "due.pick": "Pick date", "due.late": "{n} days late",
+  "f.customer": "Customer", "f.choose": "Choose customer", "f.newcust": "+ New customer",
+  "f.photo.aria": "Customer photo", "f.photo": "Photo", "f.name": "Name", "f.name.ph": "Enter name", "f.phone": "Phone number",
+  "f.meas": "Measurements (inches)", "f.count": "How many suits?", "f.less": "Less", "f.more": "More",
+  "f.voice.title": "Instructions (voice)", "f.rec.stop": "Stop recording", "f.rec.start": "Record instructions",
+  "f.rec.live": "Recording… tap to stop", "f.rec.idle": "Tap and speak", "f.rec.hint": "Cloth, colour, buttons, design",
+  "f.voice.remove": "Remove voice",
+  "f.delivery": "Delivery date", "f.date": "Date",
+  "f.amount": "Amount (Rs)", "f.total": "Total", "f.advance": "Advance", "f.balance": "Balance", "f.save": "Save",
+  "err.photo": "Couldn't add photo", "err.mic": "Please allow microphone access", "err.name": "Enter the customer's name",
+  "m.length": "Length", "m.chest": "Chest", "m.waist": "Waist", "m.shoulder": "Shoulder", "m.sleeve": "Sleeve", "m.neck": "Neck", "m.shalwar": "Shalwar", "m.paincha": "Bottom",
+  "m.dec": "Decrease {x}", "m.inc": "Increase {x}",
+  "o.call": "Call", "o.wa": "WhatsApp", "o.wa.msg": "Hello, your suit is ready.",
+  "o.editm": "Edit measurements", "o.editm.title": "Edit measurements (inches)", "o.savem": "Save measurements",
+  "o.total": "Total", "o.paid": "Paid", "o.left": "Balance",
+  "o.recv.ph": "Amount received", "o.recv.aria": "Amount received", "o.add": "Add", "o.full": "Full amount received",
+  "o.delete": "Delete order", "o.confirm": "Delete this order?",
+  "s.shop.title": "Shop or owner name", "s.shop.hint": "This name is shown at the top of the app.",
+  "s.shop.ph": "e.g. Ali Tailors", "s.shop.aria": "Shop name", "s.save": "Save", "s.shop.saved": "Name saved",
+  "s.lang": "Language", "s.theme": "Theme", "theme.light": "Light", "theme.dark": "Dark", "theme.auto": "Auto",
+  "s.cloud": "Cloud backup (automatic)", "s.last": "Last sync: {t}", "s.notsynced": "Not synced yet",
+  "s.sync": "Sync now", "s.syncing": "Syncing…", "s.logout": "Log out",
+  "s.cloud.hint": "Log in once. After that every change is saved automatically when you have internet, and everything comes back if you change phones.",
+  "s.email": "Email", "s.password": "Password", "s.login": "Log in", "s.signup": "Create account",
+  "s.err.cred": "Enter an email and a password of 6+ characters", "s.confirm.mail": "Open the link sent to your email, then log in", "s.err.login": "Login failed",
+  "s.file": "File backup", "s.file.hint": "All records (including photos and voice notes) are saved in one file. Send it to WhatsApp or Google Drive.",
+  "s.backup": "Create backup", "s.restore": "Restore from backup",
+  "s.backup.ok": "Backup created", "s.backup.fail": "Backup failed", "s.restored": "{n} orders restored", "s.badfile": "This backup file is not valid", "s.share.title": "Darzi backup",
+};
+
+const dict: Record<Lang, Record<Key, string>> = { ur, en };
+
+type Params = Record<string, string | number>;
+interface Ctx {
+  lang: Lang;
+  theme: Theme;
+  dir: "rtl" | "ltr";
+  locale: string;
+  t: (k: Key, p?: Params) => string;
+  setLang: (l: Lang) => void;
+  setTheme: (t: Theme) => void;
+}
+const I18n = createContext<Ctx | null>(null);
+
+function applyTheme(theme: Theme) {
+  const dark = theme === "dark" || (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+
+export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const [lang, setLangState] = useState<Lang>("ur");
+  const [theme, setThemeState] = useState<Theme>("light");
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const l = localStorage.getItem(LANG_KEY);
+      if (l === "en" || l === "ur") setLangState(l);
+      const th = localStorage.getItem(THEME_KEY);
+      if (th === "light" || th === "dark" || th === "auto") setThemeState(th);
+    } catch {}
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
+  }, [lang]);
+
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== "auto") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const on = () => applyTheme("auto");
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [theme]);
+
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    try { localStorage.setItem(LANG_KEY, l); } catch {}
+  }, []);
+  const setTheme = useCallback((th: Theme) => {
+    setThemeState(th);
+    try { localStorage.setItem(THEME_KEY, th); } catch {}
+  }, []);
+
+  const value = useMemo<Ctx>(
+    () => ({
+      lang,
+      theme,
+      dir: lang === "ur" ? "rtl" : "ltr",
+      locale: lang === "ur" ? "ur-PK-u-nu-latn" : "en-GB",
+      t: (k, p) => {
+        let s = dict[lang][k] ?? k;
+        if (p) for (const [x, v] of Object.entries(p)) s = s.split(`{${x}}`).join(String(v));
+        return s;
+      },
+      setLang,
+      setTheme,
+    }),
+    [lang, theme, setLang, setTheme],
+  );
+
+  if (!ready) return null;
+  return <I18n.Provider value={value}>{children}</I18n.Provider>;
+}
+
+export function useI18n() {
+  const c = useContext(I18n);
+  if (!c) throw new Error("useI18n outside provider");
+  return c;
+}

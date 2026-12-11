@@ -1,12 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "./Icon";
+import Logo from "./Logo";
 import NewOrder from "./NewOrder";
 import OrderSheet from "./OrderSheet";
 import BackupSheet, { BACKUP_KEY } from "./BackupSheet";
 import { Avatar, Sheet, StatusPill, statusOf } from "./parts";
-import { getCustomers, getOrders, putCustomer, putOrder } from "@/lib/db";
+import { SHOP_KEY, getCustomers, getOrders, putCustomer, putOrder } from "@/lib/db";
 import { runSync } from "@/lib/cloud";
+import { useI18n } from "@/lib/i18n";
 import type { Customer, Order } from "@/lib/types";
 import { dueLabel, money, todayStr, waLink } from "@/lib/util";
 
@@ -14,6 +16,9 @@ type Tab = "today" | "new" | "customers" | "pending";
 const WEEK = 7 * 86400000;
 
 export default function App() {
+  const { t, locale } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [ready, setReady] = useState(false);
@@ -25,6 +30,16 @@ export default function App() {
   const [needBackup, setNeedBackup] = useState(false);
   const [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
+  const [shop, setShopState] = useState("");
+  const readShop = useCallback(() => {
+    try { setShopState(localStorage.getItem(SHOP_KEY) ?? ""); } catch {}
+  }, []);
+  const saveShop = (name: string) => {
+    setShopState(name);
+    try { localStorage.setItem(SHOP_KEY, name); } catch {}
+  };
+  useEffect(() => { readShop(); }, [readShop]);
+  useEffect(() => { document.title = shop || t("app.name"); }, [shop, t]);
 
   const toast = useCallback((m: string) => {
     setMsg(m);
@@ -48,9 +63,11 @@ export default function App() {
       try {
         const r = await runSync();
         if (r && r.pulled > 0) await refresh();
-        if (manual) toast(r ? "کلاؤڈ سنک ہو گیا" : "پہلے لاگ ان کریں");
-      } catch {
-        if (manual) toast("سنک نہیں ہو سکا، انٹرنیٹ دیکھیں");
+        if (manual) toast(tRef.current(r ? "toast.synced" : "toast.login"));
+      } catch (e) {
+        console.error("sync failed:", e);
+        const why = e instanceof Error ? e.message.slice(0, 80) : "";
+        if (manual) toast(tRef.current("toast.syncfail") + (why ? ` (${why})` : ""));
       } finally {
         setSyncing(false);
       }
@@ -83,7 +100,7 @@ export default function App() {
     scheduleSync();
     setPresetId(undefined);
     setTab("today");
-    toast("محفوظ ہو گیا");
+    toast(t("toast.saved"));
   }
   async function changeOrder(o: Order) {
     await putOrder({ ...o, updatedAt: Date.now() });
@@ -96,11 +113,11 @@ export default function App() {
     setOrderId(null);
     await refresh();
     scheduleSync();
-    toast("آرڈر مٹ گیا");
+    toast(t("toast.deleted"));
   }
-  const go = (t: Tab) => {
-    if (t === "new") setPresetId(undefined);
-    setTab(t);
+  const go = (tb: Tab) => {
+    if (tb === "new") setPresetId(undefined);
+    setTab(tb);
   };
 
   const today = todayStr();
@@ -114,21 +131,24 @@ export default function App() {
 
   const list = customers
     .filter((c) => !q.trim() || c.name.includes(q.trim()) || c.phone.replace(/\s/g, "").includes(q.replace(/\s/g, "")))
-    .sort((a, b) => a.name.localeCompare(b.name, "ur"));
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
 
-  const titles: Record<Tab, string> = { today: "آج کی ڈیلیوری", new: "نیا آرڈر", customers: "گاہک", pending: "باقی رقم" };
+  const titles: Record<Tab, string> = { today: t("title.today"), new: t("title.new"), customers: t("title.customers"), pending: t("title.pending") };
   const openOrder = orderId ? orders.find((o) => o.id === orderId) : undefined;
   const openCust = custId ? byId.get(custId) : undefined;
 
   return (
     <div className="app">
       <header className="hdr">
+        <Logo size={46} />
         {tab === "pending" ? (
-          <h1><small>کل باقی رقم</small><span dir="ltr">{money(totalOwed)}</span> <small style={{ display: "inline" }}>روپے</small></h1>
+          <h1><small>{t("pending.total")}</small><span dir="ltr">{money(totalOwed)}</span> <small style={{ display: "inline" }}>{t("rs")}</small></h1>
+        ) : tab === "today" && shop ? (
+          <h1>{shop}<small>{titles.today}</small></h1>
         ) : (
           <h1>{titles[tab]}</h1>
         )}
-        <button type="button" className="hbtn" aria-label="بیک اپ" onClick={() => setBackup(true)}><Icon n="save" /></button>
+        <button type="button" className="hbtn" aria-label={t("settings")} onClick={() => setBackup(true)}><Icon n="sliders" /></button>
       </header>
 
       <main className="main">
@@ -136,18 +156,23 @@ export default function App() {
 
         {ready && tab === "today" && (
           <>
+            {!shop && (
+              <button type="button" className="banner" style={{ border: 0, textAlign: "start" }} onClick={() => setBackup(true)}>
+                <Icon n="sliders" />{t("banner.shop")}
+              </button>
+            )}
             {needBackup && (
-              <button type="button" className="banner" style={{ border: 0, textAlign: "right" }} onClick={() => setBackup(true)}>
-                <Icon n="save" />ریکارڈ کا بیک اپ بنا لیں (ایک ہفتے سے زیادہ ہو گیا)
+              <button type="button" className="banner" style={{ border: 0, textAlign: "start" }} onClick={() => setBackup(true)}>
+                <Icon n="save" />{t("banner.backup")}
               </button>
             )}
             <div className="stats">
-              <div className="stat ok"><Icon n="check" s={24} w={2.6} /><b>{nReady}</b>تیار</div>
-              <div className="stat warn"><Icon n="scissors" s={24} /><b>{nSewing}</b>سلائی جاری</div>
-              <div className="stat bad"><Icon n="clock" s={24} /><b>{nLate}</b>لیٹ</div>
+              <div className="stat ok"><Icon n="check" s={24} w={2.6} /><b>{nReady}</b>{t("stat.ready")}</div>
+              <div className="stat warn"><Icon n="scissors" s={24} /><b>{nSewing}</b>{t("stat.sewing")}</div>
+              <div className="stat bad"><Icon n="clock" s={24} /><b>{nLate}</b>{t("stat.late")}</div>
             </div>
-            <h2 className="h2">ڈیلیوری کی فہرست</h2>
-            {active.length === 0 && <div className="empty">ابھی کوئی آرڈر نہیں۔<br />نیچے "نیا آرڈر" دبائیں۔</div>}
+            <h2 className="h2">{t("list.title")}</h2>
+            {active.length === 0 && <div className="empty">{t("empty.orders")}</div>}
             {active.map((o) => {
               const c = byId.get(o.customerId);
               return (
@@ -155,7 +180,7 @@ export default function App() {
                   <Avatar blob={c?.photo} />
                   <div className="mid">
                     <span className="nm">{c?.name ?? "—"}</span>
-                    <span className="sub">{o.count} جوڑے · {dueLabel(o.due)}</span>
+                    <span className="sub">{t("pairs", { n: o.count })} · {dueLabel(o.due, t, locale)}</span>
                   </div>
                   <StatusPill o={o} />
                 </button>
@@ -170,8 +195,8 @@ export default function App() {
 
         {ready && tab === "customers" && (
           <>
-            <input className="inp" placeholder="نام یا نمبر سے تلاش کریں" aria-label="تلاش" value={q} onChange={(e) => setQ(e.target.value)} />
-            {list.length === 0 && <div className="empty">کوئی گاہک نہیں ملا۔</div>}
+            <input className="inp" placeholder={t("search.ph")} aria-label={t("search.aria")} value={q} onChange={(e) => setQ(e.target.value)} />
+            {list.length === 0 && <div className="empty">{t("empty.customers")}</div>}
             {list.map((c) => {
               const bal = balanceOf(c.id);
               return (
@@ -179,9 +204,9 @@ export default function App() {
                   <Avatar blob={c.photo} />
                   <div className="mid">
                     <span className="nm">{c.name}</span>
-                    <span className="sub" dir="ltr" style={{ textAlign: "right" }}>{c.phone || "—"}</span>
+                    <span className="sub"><bdi dir="ltr">{c.phone || "—"}</bdi></span>
                   </div>
-                  {bal > 0 ? <span className="pill warn">باقی {money(bal)}</span> : <span className="pill ok"><Icon n="check" s={16} w={3} />حساب صاف</span>}
+                  {bal > 0 ? <span className="pill warn">{t("due.amount", { n: money(bal) })}</span> : <span className="pill ok"><Icon n="check" s={16} w={3} />{t("clear")}</span>}
                 </button>
               );
             })}
@@ -190,21 +215,21 @@ export default function App() {
 
         {ready && tab === "pending" && (
           <>
-            {owed.length === 0 && <div className="empty">کوئی رقم باقی نہیں۔ الحمدللہ!</div>}
+            {owed.length === 0 && <div className="empty">{t("empty.pending")}</div>}
             {owed.map((o) => {
               const c = byId.get(o.customerId);
               const left = o.total - o.paid;
               return (
                 <div key={o.id} className="row" style={{ flexWrap: "wrap" }}>
-                  <button type="button" className="mid" style={{ border: 0, background: "none", textAlign: "right", padding: 0, minWidth: 120 }} onClick={() => setOrderId(o.id)}>
+                  <button type="button" className="mid" style={{ border: 0, background: "none", textAlign: "start", padding: 0, minWidth: 120 }} onClick={() => setOrderId(o.id)}>
                     <span className="nm">{c?.name ?? "—"}</span>
-                    <span className="sub">{dueLabel(o.due)}</span>
+                    <span className="sub">{dueLabel(o.due, t, locale)}</span>
                   </button>
                   <b style={{ fontSize: 26, color: "var(--warn)" }}>{money(left)}</b>
                   {c?.phone && (
-                    <a className="btn l sm" aria-label="واٹس ایپ یاددہانی" href={waLink(c.phone, `السلام علیکم ${c.name}، آپ کی ${money(left)} روپے رقم باقی ہے۔ شکریہ۔`)} target="_blank" rel="noreferrer"><Icon n="wa" s={22} /></a>
+                    <a className="btn l sm" aria-label={t("remind.aria")} href={waLink(c.phone, t("remind.msg", { name: c.name, n: money(left) }))} target="_blank" rel="noreferrer"><Icon n="wa" s={22} /></a>
                   )}
-                  <button type="button" className="btn g sm" onClick={() => changeOrder({ ...o, paid: o.total })}><Icon n="check" s={22} w={3} />رقم مل گئی</button>
+                  <button type="button" className="btn g sm" onClick={() => changeOrder({ ...o, paid: o.total })}><Icon n="check" s={22} w={3} />{t("paid.btn")}</button>
                 </div>
               );
             })}
@@ -213,10 +238,10 @@ export default function App() {
       </main>
 
       <nav className="nav">
-        <button type="button" className={tab === "today" ? "on" : ""} onClick={() => go("today")}><Icon n="cal" s={28} />آج</button>
-        <button type="button" className={tab === "new" ? "on add" : "add"} onClick={() => go("new")}><Icon n="plus" s={28} />نیا آرڈر</button>
-        <button type="button" className={tab === "customers" ? "on" : ""} onClick={() => go("customers")}><Icon n="users" s={28} />گاہک</button>
-        <button type="button" className={tab === "pending" ? "on" : ""} onClick={() => go("pending")}><Icon n="wallet" s={28} />باقی رقم</button>
+        <button type="button" className={tab === "today" ? "on" : ""} onClick={() => go("today")}><Icon n="cal" s={28} />{t("nav.today")}</button>
+        <button type="button" className={tab === "new" ? "on add" : "add"} onClick={() => go("new")}><Icon n="plus" s={28} />{t("nav.new")}</button>
+        <button type="button" className={tab === "customers" ? "on" : ""} onClick={() => go("customers")}><Icon n="users" s={28} />{t("nav.customers")}</button>
+        <button type="button" className={tab === "pending" ? "on" : ""} onClick={() => go("pending")}><Icon n="wallet" s={28} />{t("nav.pending")}</button>
       </nav>
 
       {openOrder && (
@@ -229,23 +254,23 @@ export default function App() {
             <Avatar blob={openCust.photo} />
             <div style={{ flex: 1 }}>
               <h2 style={{ margin: 0 }}>{openCust.name}</h2>
-              <span dir="ltr" className="sub">{openCust.phone}</span>
+              <span className="sub"><bdi dir="ltr">{openCust.phone}</bdi></span>
             </div>
-            <button type="button" className="hbtn" style={{ background: "var(--tint)", color: "var(--navy)" }} aria-label="بند کریں" onClick={() => setCustId(null)}><Icon n="x" /></button>
+            <button type="button" className="hbtn" style={{ background: "var(--tint)", color: "var(--navy)" }} aria-label={t("close")} onClick={() => setCustId(null)}><Icon n="x" /></button>
           </div>
-          <button type="button" className="btn o" onClick={() => { setPresetId(openCust.id); setCustId(null); setTab("new"); }}><Icon n="plus" />اس کا نیا آرڈر</button>
+          <button type="button" className="btn o" onClick={() => { setPresetId(openCust.id); setCustId(null); setTab("new"); }}><Icon n="plus" />{t("cust.neworder")}</button>
           {orders.filter((o) => o.customerId === openCust.id).sort((a, b) => b.createdAt - a.createdAt).map((o) => (
             <button type="button" key={o.id} className="row" onClick={() => { setCustId(null); setOrderId(o.id); }}>
               <div className="mid">
-                <span className="nm">{o.count} جوڑے</span>
-                <span className="sub">{statusOf(o).label} · {o.status === "delivered" ? "" : dueLabel(o.due)}{o.total - o.paid > 0 ? ` · باقی ${money(o.total - o.paid)}` : ""}</span>
+                <span className="nm">{t("pairs", { n: o.count })}</span>
+                <span className="sub">{t(statusOf(o).key)}{o.status === "delivered" ? "" : ` · ${dueLabel(o.due, t, locale)}`}{o.total - o.paid > 0 ? ` · ${t("due.amount", { n: money(o.total - o.paid) })}` : ""}</span>
               </div>
             </button>
           ))}
         </Sheet>
       )}
 
-      {backup && <BackupSheet onClose={() => setBackup(false)} onRestored={() => refresh().then(() => scheduleSync())} onSync={doSync} syncing={syncing} toast={toast} />}
+      {backup && <BackupSheet onClose={() => setBackup(false)} onRestored={() => { readShop(); refresh().then(() => scheduleSync()); }} onSync={doSync} syncing={syncing} shop={shop} onShop={saveShop} toast={toast} />}
       {msg && <div className="toast" role="status">{msg}</div>}
     </div>
   );

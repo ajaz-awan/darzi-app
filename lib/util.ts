@@ -16,17 +16,18 @@ export const addDays = (n: number) => {
 export const daysBetween = (a: string, b: string) =>
   Math.round((+new Date(a + "T00:00") - +new Date(b + "T00:00")) / 86400000);
 
-export function dueLabel(due: string): string {
-  const t = todayStr();
-  if (due === t) return "آج";
-  if (due === addDays(1)) return "کل";
-  if (due === addDays(2)) return "پرسوں";
-  if (due < t) return `${daysBetween(t, due)} دن سے لیٹ`;
+export function dueLabel(
+  due: string,
+  t: (k: "due.today" | "due.tomorrow" | "due.in2" | "due.late", p?: Record<string, string | number>) => string,
+  locale: string,
+): string {
+  const today = todayStr();
+  if (due === today) return t("due.today");
+  if (due === addDays(1)) return t("due.tomorrow");
+  if (due === addDays(2)) return t("due.in2");
+  if (due < today) return t("due.late", { n: daysBetween(today, due) });
   try {
-    return new Date(due + "T00:00").toLocaleDateString("ur-PK-u-nu-latn", {
-      day: "numeric",
-      month: "short",
-    });
+    return new Date(due + "T00:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
   } catch {
     return due;
   }

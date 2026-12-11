@@ -31,6 +31,11 @@ create table if not exists public.orders (
 create index if not exists customers_updated on public.customers (user_id, updated_at);
 create index if not exists orders_updated    on public.orders    (user_id, updated_at);
 
+-- Newer Supabase projects do not expose new tables to the API automatically.
+-- RLS below still limits every user to their own rows.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.customers, public.orders to authenticated;
+
 alter table public.customers enable row level security;
 alter table public.orders    enable row level security;
 

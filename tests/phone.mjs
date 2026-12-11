@@ -60,7 +60,7 @@ await ctx.setOffline(false);
 
 // backup export contains voice
 await p.getByRole("button", { name: "بند کریں" }).click();
-await p.getByRole("button", { name: "بیک اپ", exact: true }).click();
+await p.getByRole("button", { name: "ترتیبات", exact: true }).click();
 const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "بیک اپ بنائیں" }).click()]);
 const path = await dl.path();
 const j = JSON.parse(await (await import("node:fs/promises")).readFile(path, "utf8"));

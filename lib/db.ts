@@ -1,6 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Customer, Order } from "./types";
 import { blobToDataUrl, dataUrlToBlob } from "./util";
+import { MAX_BACKUP_BYTES, MAX_RECORDS, cleanCustomer, cleanOrder, isDataUrl } from "./validate";
+
+export const SHOP_KEY = "darzi-shop-name";
 
 interface DarziDB extends DBSchema {
   customers: { key: string; value: Customer };
@@ -29,6 +32,7 @@ interface BackupFile {
   app: "darzi";
   version: 1;
   at: number;
+  shop?: string;
   customers: (Omit<Customer, "photo" | "updatedAt"> & { photo?: string; updatedAt?: number })[];
   orders: (Omit<Order, "voice" | "updatedAt"> & { voice?: string; updatedAt?: number })[];
 }
@@ -39,6 +43,7 @@ export async function exportAll(): Promise<Blob> {
     app: "darzi",
     version: 1,
     at: Date.now(),
+    shop: (() => { try { return localStorage.getItem(SHOP_KEY) ?? undefined; } catch { return undefined; } })(),
     customers: await Promise.all(
       customers.map(async (c) => ({
         ...c,
@@ -56,23 +61,28 @@ export async function exportAll(): Promise<Blob> {
 }
 
 export async function importAll(file: File): Promise<number> {
+  if (file.size > MAX_BACKUP_BYTES) throw new Error("too big");
   const data = JSON.parse(await file.text()) as BackupFile;
   if (data.app !== "darzi" || !Array.isArray(data.customers) || !Array.isArray(data.orders))
     throw new Error("bad backup");
+  if (data.customers.length + data.orders.length > MAX_RECORDS) throw new Error("too many records");
+  if (typeof data.shop === "string" && data.shop) {
+    try { localStorage.setItem(SHOP_KEY, data.shop.slice(0, 40)); } catch {}
+  }
   const d = await db();
-  for (const c of data.customers) {
-    await d.put("customers", {
-      ...c,
-      updatedAt: Date.now(),
-      photo: c.photo ? await dataUrlToBlob(c.photo) : undefined,
-    });
+  let n = 0;
+  for (const raw of data.customers) {
+    const c = cleanCustomer(raw);
+    if (!c) continue;
+    const p = (raw as { photo?: unknown }).photo;
+    await d.put("customers", { ...c, photo: isDataUrl(p, "image") ? await dataUrlToBlob(p) : undefined });
   }
-  for (const o of data.orders) {
-    await d.put("orders", {
-      ...o,
-      updatedAt: Date.now(),
-      voice: o.voice ? await dataUrlToBlob(o.voice) : undefined,
-    });
+  for (const raw of data.orders) {
+    const o = cleanOrder(raw);
+    if (!o) continue;
+    const v = (raw as { voice?: unknown }).voice;
+    await d.put("orders", { ...o, voice: isDataUrl(v, "audio") ? await dataUrlToBlob(v) : undefined });
+    n++;
   }
-  return data.orders.length;
+  return n;
 }

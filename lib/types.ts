@@ -10,18 +10,9 @@ export interface Customer {
   updatedAt: number;
 }
 
-export const MEASURE_FIELDS = [
-  ["length", "لمبائی"],
-  ["chest", "چھاتی"],
-  ["waist", "کمر"],
-  ["shoulder", "کندھا"],
-  ["sleeve", "بازو"],
-  ["neck", "گلا"],
-  ["shalwar", "شلوار"],
-  ["paincha", "پائنچہ"],
-] as const;
+export const MEASURE_FIELDS = ["length", "chest", "waist", "shoulder", "sleeve", "neck", "shalwar", "paincha"] as const;
 
-export type MeasureKey = (typeof MEASURE_FIELDS)[number][0];
+export type MeasureKey = (typeof MEASURE_FIELDS)[number];
 export type Measures = Record<MeasureKey, number>;
 
 export const DEFAULT_MEASURES: Measures = {

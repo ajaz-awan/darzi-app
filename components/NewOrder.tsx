@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Icon from "./Icon";
 import MeasureGrid from "./MeasureGrid";
 import { VoicePlayer, useBlobUrl, useRecorder } from "./parts";
+import { useI18n } from "@/lib/i18n";
 import { DEFAULT_MEASURES, type Customer, type Measures, type Order } from "@/lib/types";
 import { addDays, money, resizeImage, uid } from "@/lib/util";
 
@@ -15,9 +16,9 @@ interface Props {
 }
 
 const DUE = [
-  ["کل", 1],
-  ["پرسوں", 2],
-  ["ایک ہفتہ", 7],
+  ["due.tomorrow", 1],
+  ["due.in2", 2],
+  ["due.week", 7],
 ] as const;
 
 const num = (s: string) => {
@@ -26,6 +27,7 @@ const num = (s: string) => {
 };
 
 export default function NewOrder({ customers, orders, presetId, onSave, toast }: Props) {
+  const { t, lang } = useI18n();
   const [custId, setCustId] = useState(presetId ?? "");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -60,7 +62,7 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
     try {
       setPhoto(await resizeImage(f));
     } catch {
-      toast("تصویر نہیں لگ سکی");
+      toast(t("err.photo"));
     }
   }
 
@@ -69,12 +71,12 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
       if (rec.rec) setVoice(await rec.stop());
       else await rec.start();
     } catch {
-      toast("مائیک کی اجازت دیں");
+      toast(t("err.mic"));
     }
   }
 
   function save() {
-    if (!existing && !name.trim()) return toast("گاہک کا نام لکھیں");
+    if (!existing && !name.trim()) return toast(t("err.name"));
     const customer: Customer = existing ?? {
       id: uid(),
       name: name.trim(),
@@ -102,10 +104,10 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
   return (
     <div className="form">
       <section className="card">
-        <h2><span className="step">1</span>گاہک</h2>
+        <h2><span className="step">1</span>{t("f.customer")}</h2>
         {customers.length > 0 && (
-          <select className="inp" value={custId} onChange={(e) => setCustId(e.target.value)} aria-label="گاہک چنیں">
-            <option value="">+ نیا گاہک</option>
+          <select className="inp" value={custId} onChange={(e) => setCustId(e.target.value)} aria-label={t("f.choose")}>
+            <option value="">{t("f.newcust")}</option>
             {customers.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
@@ -113,18 +115,18 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
         )}
         {!existing && (
           <div style={{ display: "flex", gap: 12, alignItems: "stretch" }}>
-            <label className="photo" aria-label="گاہک کی تصویر">
-              {photoUrl ? <img src={photoUrl} alt="" /> : (<><Icon n="camera" s={32} w={2} />تصویر</>)}
+            <label className="photo" aria-label={t("f.photo.aria")}>
+              {photoUrl ? <img src={photoUrl} alt="" /> : (<><Icon n="camera" s={32} w={2} />{t("f.photo")}</>)}
               <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
             </label>
             <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
               <div>
-                <label className="lbl" htmlFor="nm">نام</label>
-                <input id="nm" className="inp" value={name} onChange={(e) => setName(e.target.value)} placeholder="نام لکھیں" />
+                <label className="lbl" htmlFor="nm">{t("f.name")}</label>
+                <input id="nm" className="inp" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("f.name.ph")} />
               </div>
               <div>
-                <label className="lbl" htmlFor="ph">فون نمبر</label>
-                <input id="ph" className="inp" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="03XX XXXXXXX" style={{ textAlign: "right" }} />
+                <label className="lbl" htmlFor="ph">{t("f.phone")}</label>
+                <input id="ph" className="inp" dir="ltr" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="03XX XXXXXXX" style={{ textAlign: lang === "ur" ? "right" : "left" }} />
               </div>
             </div>
           </div>
@@ -132,68 +134,68 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
       </section>
 
       <section className="card">
-        <h2><span className="step">2</span>ناپ (انچ)</h2>
+        <h2><span className="step">2</span>{t("f.meas")}</h2>
         <MeasureGrid value={m} onChange={setM} />
         <div>
-          <span className="lbl">کتنے جوڑے؟</span>
+          <span className="lbl">{t("f.count")}</span>
           <div className="step-row" style={{ gap: 10 }}>
-            <button type="button" className="sb" style={{ width: 56 }} aria-label="کم" onClick={() => setCount(Math.max(1, count - 1))}><Icon n="minus" s={22} w={3} /></button>
+            <button type="button" className="sb" style={{ width: 56 }} aria-label={t("f.less")} onClick={() => setCount(Math.max(1, count - 1))}><Icon n="minus" s={22} w={3} /></button>
             <b style={{ fontSize: 28, minWidth: 40, textAlign: "center" }}>{count}</b>
-            <button type="button" className="sb p" style={{ width: 56 }} aria-label="زیادہ" onClick={() => setCount(count + 1)}><Icon n="plus" s={22} w={3} /></button>
+            <button type="button" className="sb p" style={{ width: 56 }} aria-label={t("f.more")} onClick={() => setCount(count + 1)}><Icon n="plus" s={22} w={3} /></button>
           </div>
         </div>
       </section>
 
       <section className="card">
-        <h2><span className="step">3</span>ہدایات (آواز میں)</h2>
+        <h2><span className="step">3</span>{t("f.voice.title")}</h2>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <button type="button" className={`rec ${rec.rec ? "live" : ""}`} aria-label={rec.rec ? "ریکارڈنگ بند کریں" : "ہدایات ریکارڈ کریں"} onClick={toggleRec}>
+          <button type="button" className={`rec ${rec.rec ? "live" : ""}`} aria-label={rec.rec ? t("f.rec.stop") : t("f.rec.start")} onClick={toggleRec}>
             <Icon n={rec.rec ? "stop" : "mic"} s={38} w={2} />
           </button>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 19, fontWeight: 700 }}>{rec.rec ? "بول رہے ہیں… بند کرنے کے لیے دبائیں" : "دبا کر بولیں"}</div>
-            <div style={{ fontSize: 15, color: "var(--muted)" }}>کپڑا، رنگ، بٹن، ڈیزائن</div>
+            <div style={{ fontSize: 19, fontWeight: 700 }}>{rec.rec ? t("f.rec.live") : t("f.rec.idle")}</div>
+            <div style={{ fontSize: 15, color: "var(--muted)" }}>{t("f.rec.hint")}</div>
           </div>
         </div>
         {voice && (
           <>
             <VoicePlayer blob={voice} />
-            <button type="button" className="btn r sm" onClick={() => setVoice(undefined)}><Icon n="trash" s={20} />آواز ہٹائیں</button>
+            <button type="button" className="btn r sm" onClick={() => setVoice(undefined)}><Icon n="trash" s={20} />{t("f.voice.remove")}</button>
           </>
         )}
       </section>
 
       <section className="card">
-        <h2><span className="step">4</span>ڈیلیوری کب؟</h2>
+        <h2><span className="step">4</span>{t("f.delivery")}</h2>
         <div className="chips">
-          {DUE.map(([l, d]) => (
-            <button type="button" key={d} className={`chip ${dueSel === d ? "on" : ""}`} onClick={() => pickDue(d)}>{l}</button>
+          {DUE.map(([k, d]) => (
+            <button type="button" key={d} className={`chip ${dueSel === d ? "on" : ""}`} onClick={() => pickDue(d)}>{t(k)}</button>
           ))}
-          <button type="button" className={`chip ${dueSel === 0 ? "on" : ""}`} onClick={() => pickDue(0)}>تاریخ چنیں</button>
+          <button type="button" className={`chip ${dueSel === 0 ? "on" : ""}`} onClick={() => pickDue(0)}>{t("due.pick")}</button>
         </div>
-        {dueSel === 0 && <input type="date" className="inp" dir="ltr" value={dueDate} min={addDays(0)} onChange={(e) => setDueDate(e.target.value)} aria-label="تاریخ" />}
+        {dueSel === 0 && <input type="date" className="inp" dir="ltr" value={dueDate} min={addDays(0)} onChange={(e) => setDueDate(e.target.value)} aria-label={t("f.date")} />}
       </section>
 
       <section className="card">
-        <h2><span className="step">5</span>رقم (روپے)</h2>
+        <h2><span className="step">5</span>{t("f.amount")}</h2>
         <div className="three">
           <div>
-            <label className="lbl" htmlFor="tt">کل رقم</label>
+            <label className="lbl" htmlFor="tt">{t("f.total")}</label>
             <input id="tt" className="inp num" dir="ltr" inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} placeholder="0" />
           </div>
           <div>
-            <label className="lbl" htmlFor="ad">ایڈوانس</label>
+            <label className="lbl" htmlFor="ad">{t("f.advance")}</label>
             <input id="ad" className="inp num" dir="ltr" inputMode="numeric" value={adv} onChange={(e) => setAdv(e.target.value)} placeholder="0" />
           </div>
           <div>
-            <span className="lbl">باقی</span>
+            <span className="lbl">{t("f.balance")}</span>
             <div className="inp num ro" dir="ltr" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>{money(remaining)}</div>
           </div>
         </div>
       </section>
 
       <button type="button" className="btn g" style={{ height: 64, fontSize: 24 }} onClick={save}>
-        <Icon n="check" s={30} w={3} />محفوظ کریں
+        <Icon n="check" s={30} w={3} />{t("f.save")}
       </button>
     </div>
   );
