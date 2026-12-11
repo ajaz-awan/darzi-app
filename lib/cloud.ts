@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { getCustomers, getOrders, putCustomer, putOrder } from "./db";
-import { syncNow, type CustomerRow, type OrderRow, type Remote, type Store } from "./sync";
+import { getCustomers, getOrders, putCustomer, putOrder, removeOrder } from "./db";
+import { purgeDeleted, syncNow, type CustomerRow, type OrderRow, type Remote, type Store } from "./sync";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -70,12 +70,27 @@ function remoteFor(uid: string): Remote {
       fail(error);
       return data!;
     },
+    async purgeDeletedOrders(before) {
+      const { data, error } = await c.from("orders").select("id,voice_path").eq("deleted", true).lt("updated_at", before);
+      fail(error);
+      const rows = data ?? [];
+      if (!rows.length) return [];
+      const files = rows.map((r) => r.voice_path as string | null).filter((x): x is string => !!x);
+      // files first: if this fails nothing is deleted and the next sync retries
+      if (files.length) fail((await c.storage.from("media").remove(files)).error);
+      const ids = rows.map((r) => r.id as string);
+      fail((await c.from("orders").delete().in("id", ids)).error);
+      return ids;
+    },
   };
 }
 
-const store: Store = { customers: getCustomers, orders: getOrders, putCustomer, putOrder };
+const store: Store = { customers: getCustomers, orders: getOrders, putCustomer, putOrder, removeOrder };
 
 export const SINCE_KEY = "darzi-sync-since";
+/** The account this phone's records belong to (set after a sync). Stops two accounts mixing on one phone. */
+export const UID_KEY = "darzi-uid";
+export const storedUid = () => { try { return localStorage.getItem(UID_KEY); } catch { return null; } };
 export const readSince = () => {
   try { return Number(localStorage.getItem(SINCE_KEY)) || 0; } catch { return 0; }
 };
@@ -89,9 +104,19 @@ export async function runSync() {
   running = true;
   try {
     const r = await syncNow(store, remoteFor(user.id), readSince(), user.id);
-    try { localStorage.setItem(SINCE_KEY, String(r.since)); } catch {}
+    try { localStorage.setItem(SINCE_KEY, String(r.since)); localStorage.setItem(UID_KEY, user.id); } catch {}
     return r;
   } finally {
     running = false;
   }
+}
+
+/**
+ * Removes old soft-deleted orders for good. Logged in: cloud + this phone. Not using the cloud
+ * (or not logged in): this phone only. Logged in but offline is skipped by the caller catching errors.
+ * Returns how many orders were removed from this phone.
+ */
+export async function runPurge() {
+  const user = cloudConfigured ? await currentUser() : null;
+  return purgeDeleted(store, user ? remoteFor(user.id) : null);
 }

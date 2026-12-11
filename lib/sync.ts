@@ -11,6 +11,7 @@ export interface Store {
   orders(): Promise<Order[]>;
   putCustomer(c: Customer): Promise<void>;
   putOrder(o: Order): Promise<void>;
+  removeOrder(id: string): Promise<void>; // hard delete (only used by purge)
 }
 
 export interface Remote {
@@ -20,6 +21,8 @@ export interface Remote {
   upsertOrder(r: OrderRow): Promise<void>;
   upload(path: string, blob: Blob): Promise<void>;
   download(path: string): Promise<Blob>;
+  /** Hard-deletes orders flagged deleted and last changed before `before` (and their voice files). Returns their ids. */
+  purgeDeletedOrders(before: number): Promise<string[]>;
 }
 
 export interface SyncResult {
@@ -105,4 +108,30 @@ export async function syncNow(store: Store, remote: Remote, since: number, uid: 
   }
 
   return { pulled, pushed, since: started };
+}
+
+// ---- purge: soft-deleted orders are really removed after a while ----
+// Soft delete exists so other phones learn about a deletion. After PURGE_DAYS every
+// phone has had time to hear about it, so the order (and its voice note) can go for good.
+export const PURGE_DAYS = 30;
+export const PURGE_MS = PURGE_DAYS * 86_400_000;
+
+/**
+ * remote given  -> cloud rows are purged first; locally only orders the cloud confirmed are removed
+ *                  (an old delete that was never uploaded must not vanish before others hear of it).
+ * remote null   -> local-only use: remove old deleted orders from this phone.
+ * Returns how many orders were removed locally.
+ */
+export async function purgeDeleted(store: Store, remote: Remote | null, now = Date.now()): Promise<number> {
+  const before = now - PURGE_MS;
+  const confirmed = remote ? new Set(await remote.purgeDeletedOrders(before)) : null;
+  let n = 0;
+  for (const o of await store.orders()) {
+    if (!o.deleted) continue;
+    const ok = confirmed ? confirmed.has(o.id) : o.updatedAt < before;
+    if (!ok) continue;
+    await store.removeOrder(o.id);
+    n++;
+  }
+  return n;
 }

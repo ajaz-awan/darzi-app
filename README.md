@@ -40,8 +40,11 @@ includes photos and voice notes. Share the file to WhatsApp / Drive weekly; the 
 - No secrets in the code. The Supabase `anon` key is public by design; access is enforced by the row-level-security policies in `supabase/schema.sql` (each user only reads/writes rows and files under their own user id).
 - Never commit `.env.local` (already in `.gitignore`). Never put the Supabase `service_role` key anywhere in this project.
 - After you have created the accounts you need, turn **off** new sign-ups: Supabase -> Authentication -> Sign In / Providers -> "Allow new users to sign up". Otherwise anyone who finds the project URL can create accounts and use your free quota.
-- Use passwords of 8+ characters.
-- Data on the phone and in backup files is not encrypted. Anyone who can open the unlocked phone, or who receives the backup file, can read the records.
+- New accounts need a password of 8+ characters (also set Supabase -> Authentication -> Sign In / Providers -> Email -> minimum password length to 8).
+- **PIN lock** (Settings): a 4-digit PIN is asked when the app opens and after 30 s away. It is stored only as a salted hash and wrong guesses are slowed down. It is a screen lock, not encryption: data on the phone and in backup files is still readable by someone with technical access to the phone, or by whoever receives a backup file.
+- "Forgot PIN" erases this phone's records and logs out of the cloud (cloud copies are untouched), so a stranger cannot use it to get in.
+- Logging out can also erase the records from the phone (one last sync runs first). A phone that still holds one account's records refuses to log in to a different account, so records never mix.
+- Orders you delete are hidden at once; 30 days later they are removed for good from the phone and the cloud (voice notes included). A phone that was offline for more than 30 days with an order that was deleted elsewhere could bring it back.
 - `next.config.mjs` sets security headers and a Content-Security-Policy (the app may only connect to itself and your Supabase project).
 - Backup files are validated on restore (types, ranges, only image/audio data).
 - Run `npm audit --omit=dev` now and then; keep Next.js updated.

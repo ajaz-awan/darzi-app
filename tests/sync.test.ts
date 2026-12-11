@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { syncNow, type CustomerRow, type OrderRow, type Remote, type Store } from "../lib/sync";
+import { PURGE_MS, purgeDeleted, syncNow, type CustomerRow, type OrderRow, type Remote, type Store } from "../lib/sync";
 import { DEFAULT_MEASURES, type Customer, type Order } from "../lib/types";
 
 // In-memory "cloud" shared by two fake phones.
@@ -14,6 +14,14 @@ function makeCloud() {
     async upsertOrder(r) { o.set(r.id, { ...r }); },
     async upload(p, b) { files.set(p, b); },
     async download(p) { const f = files.get(p); if (!f) throw new Error("missing " + p); return f; },
+    async purgeDeletedOrders(before) {
+      const gone = [...o.values()].filter((r) => r.deleted && r.updatedAt < before);
+      for (const r of gone) {
+        if (r.voicePath) files.delete(r.voicePath);
+        o.delete(r.id);
+      }
+      return gone.map((r) => r.id);
+    },
   };
   return { remote, c, o, files };
 }
@@ -25,6 +33,7 @@ function makePhone() {
     async orders() { return [...o.values()]; },
     async putCustomer(x) { c.set(x.id, x); },
     async putOrder(x) { o.set(x.id, x); },
+    async removeOrder(id) { o.delete(id); },
   };
   return { store, c, o, since: 0 };
 }
@@ -103,6 +112,33 @@ const order = (id: string, customerId: string, voice?: Blob): Order => ({
   await sync(A, cloud.remote);
   await sync(B, cloud.remote);
   assert.ok(B.o.has("o2"));
+
+  // purge: soft-deleted orders disappear for good after PURGE_MS, everything else stays
+  {
+    const cl = makeCloud();
+    const P = makePhone();
+    const old = Date.now() - PURGE_MS - 1000;
+    const voice = new Blob(["v"], { type: "audio/webm" });
+    P.c.set("c9", cust("c9", "Zed"));
+    P.o.set("keep", order("keep", "c9"));
+    P.o.set("freshDel", { ...order("freshDel", "c9"), deleted: true });
+    P.o.set("oldDel", { ...order("oldDel", "c9", voice), deleted: true, updatedAt: old });
+    await sleep(5);
+    // never uploaded + cloud purge: must not vanish locally before the cloud has heard of it
+    assert.equal(await purgeDeleted(P.store, cl.remote), 0);
+    assert.ok(P.o.has("oldDel"), "unconfirmed old delete is kept locally");
+    // simulate it reached the cloud with its old timestamp
+    const { voice: _v, ...row } = P.o.get("oldDel")!;
+    cl.o.set("oldDel", { ...row, voicePath: "u1/orders/oldDel" });
+    cl.files.set("u1/orders/oldDel", voice);
+    assert.equal(await purgeDeleted(P.store, cl.remote), 1);
+    assert.ok(!P.o.has("oldDel") && !cl.o.has("oldDel") && !cl.files.has("u1/orders/oldDel"), "old delete + voice removed everywhere");
+    assert.ok(P.o.has("keep") && P.o.has("freshDel"), "live and recent deletes stay");
+    // local-only mode (no cloud account)
+    P.o.set("oldDel2", { ...order("oldDel2", "c9"), deleted: true, updatedAt: old });
+    assert.equal(await purgeDeleted(P.store, null), 1);
+    assert.ok(!P.o.has("oldDel2") && P.o.has("freshDel") && P.o.has("keep"));
+  }
 
   console.log("sync tests: all passed");
 })().catch((e) => { console.error(e); process.exit(1); });

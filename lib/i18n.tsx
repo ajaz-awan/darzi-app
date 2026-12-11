@@ -57,6 +57,17 @@ const ur = {
   "s.file": "فائل بیک اپ", "s.file.hint": "سارا ریکارڈ (تصویریں اور آوازیں بھی) ایک فائل میں محفوظ ہو جاتا ہے۔ اسے واٹس ایپ یا گوگل ڈرائیو پر بھیج دیں۔",
   "s.backup": "بیک اپ بنائیں", "s.restore": "بیک اپ سے بحال کریں",
   "s.backup.ok": "بیک اپ بن گیا", "s.backup.fail": "بیک اپ نہیں بن سکا", "s.restored": "{n} آرڈر بحال ہو گئے", "s.badfile": "یہ بیک اپ فائل درست نہیں", "s.share.title": "درزی بیک اپ",
+  "lock.title": "PIN لکھیں", "lock.wrong": "غلط PIN", "lock.wait": "{n} سیکنڈ بعد کوشش کریں", "lock.forgot": "PIN بھول گئے؟",
+  "lock.forgot.warn": "اس فون کا سارا ریکارڈ مٹ جائے گا اور کلاؤڈ سے لاگ آؤٹ ہو جائے گا۔ اگر پہلے سنک ہو چکا ہے تو دوبارہ لاگ ان کرنے پر واپس آ جائے گا۔ جاری رکھیں؟",
+  "lock.forgot.yes": "ہاں، مٹا دیں", "pin.del": "مٹائیں",
+  "s.pin.title": "PIN لاک", "s.pin.hint": "ایپ کھولتے وقت 4 ہندسوں کا PIN مانگا جائے گا۔", "s.pin.on": "PIN لگا ہوا ہے۔",
+  "s.pin.set": "PIN لگائیں", "s.pin.change": "PIN بدلیں", "s.pin.remove": "PIN ہٹائیں",
+  "pin.cur": "موجودہ PIN لکھیں", "pin.new": "نیا PIN لکھیں", "pin.again": "PIN دوبارہ لکھیں", "pin.mismatch": "PIN میل نہیں کھایا، دوبارہ لکھیں",
+  "pin.done": "PIN لگ گیا", "pin.removed": "PIN ہٹ گیا", "pin.nocrypto": "اس براؤزر میں PIN نہیں لگ سکتا",
+  "s.out.ask": "لاگ آؤٹ کیسے کریں؟", "s.out.keep": "لاگ آؤٹ، ریکارڈ فون پر رہے", "s.out.erase": "لاگ آؤٹ اور اس فون سے ریکارڈ مٹائیں",
+  "s.out.hint": "ریکارڈ مٹانے سے پہلے آخری بار سنک ہوتا ہے، اور وہ کلاؤڈ میں محفوظ رہتا ہے۔", "s.out.fail": "سنک نہیں ہو سکا، ریکارڈ نہیں مٹایا گیا",
+  "s.err.otheracc": "اس فون کا ریکارڈ کسی اور اکاؤنٹ کا ہے۔ پہلے اس اکاؤنٹ سے لاگ آؤٹ کر کے ریکارڈ مٹائیں۔",
+  "s.err.pw8": "پاس ورڈ کم از کم 8 حروف کا رکھیں", "s.pw.hint": "نیا اکاؤنٹ بنانے کے لیے پاس ورڈ کم از کم 8 حروف کا ہو۔",
 } as const;
 
 export type Key = keyof typeof ur;
@@ -112,6 +123,17 @@ const en: Record<Key, string> = {
   "s.file": "File backup", "s.file.hint": "All records (including photos and voice notes) are saved in one file. Send it to WhatsApp or Google Drive.",
   "s.backup": "Create backup", "s.restore": "Restore from backup",
   "s.backup.ok": "Backup created", "s.backup.fail": "Backup failed", "s.restored": "{n} orders restored", "s.badfile": "This backup file is not valid", "s.share.title": "Darzi backup",
+  "lock.title": "Enter PIN", "lock.wrong": "Wrong PIN", "lock.wait": "Try again in {n} seconds", "lock.forgot": "Forgot PIN?",
+  "lock.forgot.warn": "All records on this phone will be erased and you will be logged out of the cloud. If they were synced before, logging in again brings them back. Continue?",
+  "lock.forgot.yes": "Yes, erase", "pin.del": "Delete",
+  "s.pin.title": "PIN lock", "s.pin.hint": "A 4-digit PIN is asked when the app opens.", "s.pin.on": "PIN is on.",
+  "s.pin.set": "Set PIN", "s.pin.change": "Change PIN", "s.pin.remove": "Remove PIN",
+  "pin.cur": "Enter current PIN", "pin.new": "Enter new PIN", "pin.again": "Enter PIN again", "pin.mismatch": "PINs did not match, try again",
+  "pin.done": "PIN set", "pin.removed": "PIN removed", "pin.nocrypto": "PIN is not supported in this browser",
+  "s.out.ask": "How do you want to log out?", "s.out.keep": "Log out, keep records on this phone", "s.out.erase": "Log out and erase records from this phone",
+  "s.out.hint": "Before erasing, one last sync runs and the records stay safe in the cloud.", "s.out.fail": "Could not sync, records were not erased",
+  "s.err.otheracc": "The records on this phone belong to another account. Log out of that account and erase the records first.",
+  "s.err.pw8": "Use a password of at least 8 characters", "s.pw.hint": "A new account needs a password of at least 8 characters.",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { ur, en };

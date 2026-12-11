@@ -26,6 +26,20 @@ export const getOrders = async () =>
   (await (await db()).getAll("orders")).map((o) => ({ ...o, updatedAt: o.updatedAt ?? o.createdAt }));
 export const putCustomer = async (c: Customer) => void (await db()).put("customers", c);
 export const putOrder = async (o: Order) => void (await db()).put("orders", o);
+export const removeOrder = async (id: string) => void (await db()).delete("orders", id);
+
+/** Erases every record on this phone (used when the PIN is forgotten). Cloud copies are not touched. */
+export async function wipeLocal() {
+  try { (await dbp)?.close(); } catch {}
+  dbp = null;
+  await new Promise<void>((done) => {
+    const r = indexedDB.deleteDatabase("darzi");
+    r.onsuccess = r.onerror = r.onblocked = () => done();
+  });
+  try {
+    for (const k of [SHOP_KEY, "darzi-sync-since", "darzi-last-backup", "darzi-uid"]) localStorage.removeItem(k);
+  } catch {}
+}
 
 // ---- backup / restore (JSON file, photos + voice notes included) ----
 interface BackupFile {

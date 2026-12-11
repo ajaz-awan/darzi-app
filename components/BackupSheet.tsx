@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { Sheet } from "./parts";
-import { exportAll, importAll } from "@/lib/db";
-import { cloudConfigured, currentUser, readSince, signIn, signOut, signUp } from "@/lib/cloud";
+import PinSetup from "./PinSetup";
+import { exportAll, importAll, wipeLocal } from "@/lib/db";
+import { cloudConfigured, currentUser, readSince, runSync, signIn, signOut, signUp, storedUid } from "@/lib/cloud";
 import { useI18n, type Lang, type Theme } from "@/lib/i18n";
 import { ymd } from "@/lib/util";
 
@@ -34,6 +35,7 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [name, setName] = useState(shop);
+  const [askOut, setAskOut] = useState(false);
   const [, bump] = useState(0);
 
   useEffect(() => {
@@ -81,17 +83,45 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
 
   async function login(create: boolean) {
     if (!email.trim() || pw.length < 6) return toast(t("s.err.cred"));
+    if (create && pw.length < 8) return toast(t("s.err.pw8"));
     setBusy(true);
     try {
       const { data, error } = create ? await signUp(email.trim(), pw) : await signIn(email.trim(), pw);
       if (error) throw error;
       if (!data.session) return toast(t("s.confirm.mail"));
+      const old = storedUid();
+      if (old && data.session.user.id !== old) {
+        // this phone still holds another account's records: never mix them
+        await signOut().catch(() => {});
+        setPw("");
+        return toast(t("s.err.otheracc"));
+      }
       setUser(email.trim());
       setPw("");
       await onSync(true);
       bump((n) => n + 1);
     } catch {
       toast(t("s.err.login"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout(erase: boolean) {
+    setBusy(true);
+    try {
+      if (erase) {
+        // last sync first, so nothing that only lives on this phone is lost
+        try { await runSync(); } catch { return toast(t("s.out.fail")); }
+      }
+      await signOut().catch(() => {});
+      if (erase) {
+        await wipeLocal();
+        location.reload();
+        return;
+      }
+      setUser(null);
+      setAskOut(false);
     } finally {
       setBusy(false);
     }
@@ -131,6 +161,8 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
         </div>
       </section>
 
+      <PinSetup toast={toast} />
+
       <section className="card">
         <h2>{t("s.shop.title")}</h2>
         <p className="hint">{t("s.shop.hint")}</p>
@@ -148,13 +180,24 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
               <div className="hint" dir="ltr">{user}</div>
               <div style={{ fontSize: 16 }}>{last ? t("s.last", { t: last }) : t("s.notsynced")}</div>
               <button type="button" className="btn g" disabled={busy || syncing} onClick={syncBtn}><Icon n="upload" />{syncing ? t("s.syncing") : t("s.sync")}</button>
-              <button type="button" className="btn l sm" style={{ alignSelf: "flex-start" }} onClick={async () => { await signOut(); setUser(null); }}>{t("s.logout")}</button>
+              {askOut ? (
+                <>
+                  <p className="hint">{t("s.out.ask")}</p>
+                  <button type="button" className="btn l" disabled={busy} onClick={() => logout(false)}>{t("s.out.keep")}</button>
+                  <button type="button" className="btn r" disabled={busy} onClick={() => logout(true)}>{t("s.out.erase")}</button>
+                  <p className="hint">{t("s.out.hint")}</p>
+                  <button type="button" className="btn l sm" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={() => setAskOut(false)}>{t("back")}</button>
+                </>
+              ) : (
+                <button type="button" className="btn l sm" style={{ alignSelf: "flex-start" }} onClick={() => setAskOut(true)}>{t("s.logout")}</button>
+              )}
             </>
           ) : (
             <>
               <p className="hint">{t("s.cloud.hint")}</p>
               <div><label className="lbl" htmlFor="em">{t("s.email")}</label><input id="em" className="inp" dir="ltr" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
               <div><label className="lbl" htmlFor="pw">{t("s.password")}</label><input id="pw" className="inp" dir="ltr" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /></div>
+              <p className="hint">{t("s.pw.hint")}</p>
               <button type="button" className="btn n" disabled={busy} onClick={() => login(false)}>{t("s.login")}</button>
               <button type="button" className="btn l sm" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={() => login(true)}>{t("s.signup")}</button>
             </>

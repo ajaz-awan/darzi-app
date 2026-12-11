@@ -5,10 +5,12 @@ import Logo from "./Logo";
 import NewOrder from "./NewOrder";
 import OrderSheet from "./OrderSheet";
 import BackupSheet, { BACKUP_KEY } from "./BackupSheet";
+import LockScreen from "./LockScreen";
 import { Avatar, Sheet, StatusPill, statusOf } from "./parts";
 import { SHOP_KEY, getCustomers, getOrders, putCustomer, putOrder } from "@/lib/db";
-import { runSync } from "@/lib/cloud";
+import { runPurge, runSync } from "@/lib/cloud";
 import { useI18n } from "@/lib/i18n";
+import { LOCK_AFTER_MS, hasPin } from "@/lib/lock";
 import type { Customer, Order } from "@/lib/types";
 import { dueLabel, money, todayStr, waLink } from "@/lib/util";
 
@@ -30,6 +32,16 @@ export default function App() {
   const [needBackup, setNeedBackup] = useState(false);
   const [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
+  const [locked, setLocked] = useState(() => hasPin());
+  useEffect(() => {
+    let away = 0;
+    const vis = () => {
+      if (document.hidden) away = Date.now();
+      else if (away && Date.now() - away >= LOCK_AFTER_MS && hasPin()) setLocked(true);
+    };
+    document.addEventListener("visibilitychange", vis);
+    return () => document.removeEventListener("visibilitychange", vis);
+  }, []);
   const [shop, setShopState] = useState("");
   const readShop = useCallback(() => {
     try { setShopState(localStorage.getItem(SHOP_KEY) ?? ""); } catch {}
@@ -62,7 +74,9 @@ export default function App() {
       setSyncing(true);
       try {
         const r = await runSync();
-        if (r && r.pulled > 0) await refresh();
+        // best effort: old deleted orders are removed for good (a failure just retries next time)
+        const purged = r ? await runPurge().catch(() => 0) : 0;
+        if ((r && r.pulled > 0) || purged > 0) await refresh();
         if (manual) toast(tRef.current(r ? "toast.synced" : "toast.login"));
       } catch (e) {
         console.error("sync failed:", e);
@@ -136,6 +150,8 @@ export default function App() {
   const titles: Record<Tab, string> = { today: t("title.today"), new: t("title.new"), customers: t("title.customers"), pending: t("title.pending") };
   const openOrder = orderId ? orders.find((o) => o.id === orderId) : undefined;
   const openCust = custId ? byId.get(custId) : undefined;
+
+  if (locked) return <LockScreen onUnlock={() => setLocked(false)} />;
 
   return (
     <div className="app">
