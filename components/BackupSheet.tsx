@@ -5,7 +5,7 @@ import { Sheet } from "./parts";
 import PinSetup from "./PinSetup";
 import { exportAll, importAll, wipeLocal } from "@/lib/db";
 import { cloudConfigured, currentUser, readSince, runSync, sendReset, signIn, signOut, signUp, storedUid } from "@/lib/cloud";
-import { useI18n, type Lang, type Theme } from "@/lib/i18n";
+import { useI18n, type Lang } from "@/lib/i18n";
 import { MIN_BACKUP_PW } from "@/lib/crypt";
 import { ymd } from "@/lib/util";
 
@@ -22,14 +22,9 @@ interface Props {
 }
 
 const LANGS: [Lang, string][] = [["ur", "اردو"], ["en", "English"]];
-const THEMES: [Theme, "theme.light" | "theme.dark" | "theme.auto"][] = [
-  ["light", "theme.light"],
-  ["dark", "theme.dark"],
-  ["auto", "theme.auto"],
-];
 
 export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop, onShop, toast }: Props) {
-  const { t, lang, setLang, theme, setTheme, locale } = useI18n();
+  const { t, lang, setLang, locale } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState<string | null>(null);
@@ -166,15 +161,6 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
         <div className="seg" role="group" aria-label={t("s.lang")}>
           {LANGS.map(([l, label]) => (
             <button type="button" key={l} className={`chip ${lang === l ? "on" : ""}`} aria-pressed={lang === l} onClick={() => setLang(l)}>{label}</button>
-          ))}
-        </div>
-      </section>
-
-      <section className="card">
-        <h2>{t("s.theme")}</h2>
-        <div className="seg" role="group" aria-label={t("s.theme")}>
-          {THEMES.map(([th, k]) => (
-            <button type="button" key={th} className={`chip ${theme === th ? "on" : ""}`} aria-pressed={theme === th} onClick={() => setTheme(th)}>{t(k)}</button>
           ))}
         </div>
       </section>

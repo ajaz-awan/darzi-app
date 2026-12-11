@@ -54,7 +54,11 @@ export default function App() {
     try { localStorage.setItem(SHOP_KEY, name); } catch {}
   };
   useEffect(() => { readShop(); }, [readShop]);
-  useEffect(() => { document.title = shop || t("app.name"); }, [shop, t]);
+  useEffect(() => {
+    // after Next has put its own <title> in place
+    const id = setTimeout(() => { document.title = shop || t("app.name"); }, 0);
+    return () => clearTimeout(id);
+  }, [shop, t]);
 
   const toast = useCallback((m: string) => {
     setMsg(m);
@@ -174,7 +178,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="hdr">
-        <Logo size={46} />
+        <Logo size={40} />
         {tab === "pending" ? (
           <h1><small>{t("pending.total")}</small><span dir="ltr">{money(totalOwed)}</span> <small style={{ display: "inline" }}>{t("rs")}</small></h1>
         ) : tab === "today" && shop ? (

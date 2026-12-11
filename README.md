@@ -1,4 +1,4 @@
-# Darzi (درزی) — tailor's customer & order app
+# NAQSH (نقش) — tailor's customer, measurement & order app
 
 Offline-first Urdu PWA. Data lives on the phone (IndexedDB); optional Supabase sync keeps a cloud copy.
 
@@ -14,8 +14,9 @@ npx tsx tests/crypt.test.ts  # backup encryption tests
 ```
 
 ## Settings
-Top button (sliders icon): language (اردو / English), theme (Light / Dark / Auto), shop name, backups.
-Language and theme are remembered per phone. English switches the layout to left-to-right.
+Top button (sliders icon): language (اردو / English), PIN lock, shop name, backups.
+The language is remembered per phone; English switches the layout to left-to-right. There is one look only: black bars, cream pages, gold accents.
+Measurements move in quarter inches (2, 2.25, 2.5, 2.75, 3 ...); you can also type them.
 
 ## Cloud sync setup (free, one time)
 1. supabase.com -> New project (free tier).

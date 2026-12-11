@@ -13,7 +13,7 @@ await p.goto(base);
 await p.getByText("ابھی کوئی آرڈر نہیں").waitFor();
 // manifest + icons
 const man = await (await ctx.request.get(base + "manifest.json")).json();
-ok("manifest standalone + icons", man.display === "standalone" && man.icons.length === 2);
+ok("manifest standalone + icons", man.display === "standalone" && man.icons.length === 4);
 for (const i of man.icons) ok("icon " + i.sizes, (await ctx.request.get(base + i.src.slice(1))).ok());
 
 // create order with a voice note
@@ -35,8 +35,7 @@ ok("voice kept in saved order", (await p.locator(".sheet audio").count()) === 1)
 const size = await p.evaluate(async () => { const a = document.querySelector(".sheet audio"); const r = await fetch(a.src); return (await r.blob()).size; });
 ok("voice blob has data (" + size + " bytes)", size > 500);
 await p.getByRole("button", { name: "ناپ بدلیں" }).click();
-await p.getByRole("button", { name: "لمبائی زیادہ کریں" }).click();
-await p.getByRole("button", { name: "لمبائی زیادہ کریں" }).click();
+for (let i = 0; i < 4; i++) await p.getByRole("button", { name: "لمبائی زیادہ کریں" }).click(); // 4 quarter-steps = 1 inch
 await p.getByRole("button", { name: "ناپ محفوظ کریں" }).click();
 await p.waitForFunction(() => document.querySelector(".kv div")?.innerText.includes("41"), null, { timeout: 5000 }).catch(() => {});
 const kv = (await p.locator(".kv div").first().innerText()).replace(/\n/g, " ");

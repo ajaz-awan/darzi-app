@@ -2,12 +2,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export type Lang = "ur" | "en";
-export type Theme = "light" | "dark" | "auto";
 export const LANG_KEY = "darzi-lang";
-export const THEME_KEY = "darzi-theme";
 
 const ur = {
-  "app.name": "درزی",
+  "app.name": "نقش",
   "title.today": "آج کی ڈیلیوری", "title.new": "نیا آرڈر", "title.customers": "گاہک", "title.pending": "باقی رقم",
   "nav.today": "آج", "nav.new": "نیا آرڈر", "nav.customers": "گاہک", "nav.pending": "باقی رقم",
   "settings": "ترتیبات", "close": "بند کریں", "back": "رہنے دیں",
@@ -48,7 +46,7 @@ const ur = {
   "o.delete": "آرڈر مٹائیں", "o.confirm": "یہ آرڈر مٹا دیں؟",
   "s.shop.title": "دکان یا مالک کا نام", "s.shop.hint": "یہ نام ایپ کے اوپر دکھائی دے گا۔",
   "s.shop.ph": "مثلاً علی ٹیلرز", "s.shop.aria": "دکان کا نام", "s.save": "محفوظ", "s.shop.saved": "نام محفوظ ہو گیا",
-  "s.lang": "زبان", "s.theme": "تھیم", "theme.light": "روشن", "theme.dark": "تاریک", "theme.auto": "خودکار",
+  "s.lang": "زبان",
   "s.cloud": "کلاؤڈ بیک اپ (خودکار)", "s.last": "آخری سنک: {t}", "s.notsynced": "ابھی سنک نہیں ہوا",
   "s.sync": "ابھی سنک کریں", "s.syncing": "سنک ہو رہا ہے…", "s.logout": "لاگ آؤٹ",
   "s.cloud.hint": "ایک بار لاگ ان کریں۔ اس کے بعد ہر تبدیلی انٹرنیٹ ملتے ہی خود محفوظ ہو جائے گی اور فون بدلنے پر سب واپس آ جائے گا۔",
@@ -79,7 +77,7 @@ const ur = {
 export type Key = keyof typeof ur;
 
 const en: Record<Key, string> = {
-  "app.name": "Darzi",
+  "app.name": "NAQSH",
   "title.today": "Today's Deliveries", "title.new": "New Order", "title.customers": "Customers", "title.pending": "Pending Money",
   "nav.today": "Today", "nav.new": "New order", "nav.customers": "Customers", "nav.pending": "Pending",
   "settings": "Settings", "close": "Close", "back": "Cancel",
@@ -120,7 +118,7 @@ const en: Record<Key, string> = {
   "o.delete": "Delete order", "o.confirm": "Delete this order?",
   "s.shop.title": "Shop or owner name", "s.shop.hint": "This name is shown at the top of the app.",
   "s.shop.ph": "e.g. Ali Tailors", "s.shop.aria": "Shop name", "s.save": "Save", "s.shop.saved": "Name saved",
-  "s.lang": "Language", "s.theme": "Theme", "theme.light": "Light", "theme.dark": "Dark", "theme.auto": "Auto",
+  "s.lang": "Language",
   "s.cloud": "Cloud backup (automatic)", "s.last": "Last sync: {t}", "s.notsynced": "Not synced yet",
   "s.sync": "Sync now", "s.syncing": "Syncing…", "s.logout": "Log out",
   "s.cloud.hint": "Log in once. After that every change is saved automatically when you have internet, and everything comes back if you change phones.",
@@ -153,31 +151,21 @@ const dict: Record<Lang, Record<Key, string>> = { ur, en };
 type Params = Record<string, string | number>;
 interface Ctx {
   lang: Lang;
-  theme: Theme;
   dir: "rtl" | "ltr";
   locale: string;
   t: (k: Key, p?: Params) => string;
   setLang: (l: Lang) => void;
-  setTheme: (t: Theme) => void;
 }
 const I18n = createContext<Ctx | null>(null);
 
-function applyTheme(theme: Theme) {
-  const dark = theme === "dark" || (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-}
-
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("ur");
-  const [theme, setThemeState] = useState<Theme>("light");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
       const l = localStorage.getItem(LANG_KEY);
       if (l === "en" || l === "ur") setLangState(l);
-      const th = localStorage.getItem(THEME_KEY);
-      if (th === "light" || th === "dark" || th === "auto") setThemeState(th);
     } catch {}
     setReady(true);
   }, []);
@@ -187,28 +175,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
   }, [lang]);
 
-  useEffect(() => {
-    applyTheme(theme);
-    if (theme !== "auto") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const on = () => applyTheme("auto");
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, [theme]);
-
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
     try { localStorage.setItem(LANG_KEY, l); } catch {}
   }, []);
-  const setTheme = useCallback((th: Theme) => {
-    setThemeState(th);
-    try { localStorage.setItem(THEME_KEY, th); } catch {}
-  }, []);
-
   const value = useMemo<Ctx>(
     () => ({
       lang,
-      theme,
       dir: lang === "ur" ? "rtl" : "ltr",
       locale: lang === "ur" ? "ur-PK-u-nu-latn" : "en-GB",
       t: (k, p) => {
@@ -217,9 +190,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         return s;
       },
       setLang,
-      setTheme,
     }),
-    [lang, theme, setLang, setTheme],
+    [lang, setLang],
   );
 
   if (!ready) return null;

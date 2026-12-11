@@ -1,5 +1,5 @@
 // Offline cache: network first, fall back to cache. Works after the first visit.
-const CACHE = "darzi-v1";
+const CACHE = "naqsh-v2";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/"])).then(() => self.skipWaiting()));
 });

@@ -45,7 +45,7 @@ export default function LockScreen({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <main className="lock">
-      <Logo size={72} />
+      <Logo size={220} full />
       {forgot ? (
         <>
           <p className="hint" style={{ maxWidth: 320, textAlign: "center" }}>{t("lock.forgot.warn")}</p>

@@ -24,7 +24,7 @@ ok("referrer policy", !!h["referrer-policy"]);
 ok("permissions policy", (h["permissions-policy"] || "").includes("geolocation=()"));
 ok("no x-powered-by", !h["x-powered-by"]);
 
-// 2. normal use under CSP: order + voice + playback + backup + language/theme
+// 2. normal use under CSP: order + voice + playback + backup + language
 await p.goto(base);
 await p.getByText("ابھی کوئی آرڈر نہیں").waitFor();
 await p.getByRole("button", { name: "نیا آرڈر" }).first().click();
@@ -40,7 +40,6 @@ await p.waitForSelector(".sheet audio");
 await p.getByRole("button", { name: "بند کریں" }).click();
 await p.getByRole("button", { name: "ترتیبات", exact: true }).click();
 await p.getByRole("button", { name: "English" }).click();
-await p.getByRole("button", { name: "Dark" }).click();
 const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Create backup" }).click()]);
 const good = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
 ok("no CSP violations in normal use", bad.length === 0);
