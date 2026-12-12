@@ -7,6 +7,8 @@ const b = await chromium.launch();
 const ctx = await b.newContext({ ...devices["Pixel 7"], acceptDownloads: true });
 const p = await ctx.newPage();
 const errs = [];
+let warned = 0, answer = true;
+p.on("dialog", (d) => { warned++; answer ? d.accept() : d.dismiss(); });
 p.on("pageerror", (e) => errs.push(String(e)));
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) process.exitCode = 1; };
 const settings = () => p.getByRole("button", { name: "ترتیبات", exact: true }).click();
@@ -28,14 +30,22 @@ ok("short file password refused", true);
 
 // locked backup is a download that does not contain the name
 await p.locator("#bkpw").fill("secret99");
+ok("no warning when a password is set", warned === 0);
 const [dl] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "بیک اپ بنائیں" }).click()]);
 const locked = `${tmp}/locked.darzi`; await dl.saveAs(locked);
 ok("locked file has .darzi name", dl.suggestedFilename().endsWith(".darzi"));
 ok("locked file hides the records", !fs.readFileSync(locked).includes(Buffer.from("محمد")));
 
-// plain backup for comparison
+// plain backup: warned first; "no" makes no file, "yes" makes it
 await settings();
 await p.locator("#bkpw").fill("");
+answer = false; warned = 0;
+let got = false; p.once("download", () => { got = true; });
+await p.getByRole("button", { name: "بیک اپ بنائیں" }).click();
+await p.waitForTimeout(600);
+ok("backup without password asks first", warned === 1);
+ok("saying no makes no file", !got);
+answer = true;
 const [dl2] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "بیک اپ بنائیں" }).click()]);
 ok("plain backup stays .json and readable", dl2.suggestedFilename().endsWith(".json"));
 

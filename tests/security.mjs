@@ -12,7 +12,8 @@ const bad = [];
 p.on("console", (m) => { const t = m.text(); if (/Content Security Policy|Refused to/i.test(t)) bad.push(t); });
 p.on("pageerror", (e) => bad.push("pageerror " + e));
 let dialogs = 0;
-p.on("dialog", async (d) => { dialogs++; await d.dismiss(); });
+// the backup-without-password question is expected; any other dialog would be an injected alert
+p.on("dialog", async (d) => { if (/^(بیک اپ فائل میں|The backup file holds)/.test(d.message())) return d.accept(); dialogs++; await d.dismiss(); });
 
 // 1. headers
 const r = await ctx.request.get(base);

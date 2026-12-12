@@ -27,9 +27,21 @@ const ctor = (): Ctor | undefined => {
 
 export type DictateError = "perm" | "net" | "none";
 
+// Speech goes to the browser's speech service, so the person decides: ask once, and a switch in Settings.
+export const DICT_KEY = "darzi-dictate"; // "on" | "off" | unset (not asked yet)
+const DICT_EVENT = "darzi-dictate-change";
+export const dictationSetting = (): "on" | "off" | null => {
+  try { const v = localStorage.getItem(DICT_KEY); return v === "on" || v === "off" ? v : null; } catch { return null; }
+};
+export function setDictation(v: "on" | "off") {
+  try { localStorage.setItem(DICT_KEY, v); } catch {}
+  window.dispatchEvent(new Event(DICT_EVENT));
+}
+
 export function useDictation(onText: (text: string) => void, onError: (kind: DictateError) => void) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const [supported, setSupported] = useState(false);
+  const [off, setOff] = useState(false);
   const [listening, setListening] = useState(false);
   const rec = useRef<Rec | null>(null);
   const cb = useRef({ onText, onError });
@@ -37,13 +49,20 @@ export function useDictation(onText: (text: string) => void, onError: (kind: Dic
 
   useEffect(() => {
     setSupported(!!ctor());
-    return () => rec.current?.abort();
+    const sync = () => setOff(dictationSetting() === "off");
+    sync();
+    window.addEventListener(DICT_EVENT, sync);
+    return () => { window.removeEventListener(DICT_EVENT, sync); rec.current?.abort(); };
   }, []);
 
   const toggle = useCallback(() => {
     if (rec.current) return rec.current.stop();
     const C = ctor();
     if (!C) return;
+    if (dictationSetting() === null) {
+      if (!window.confirm(t("mic.consent"))) return;
+      setDictation("on");
+    }
     const r = new C();
     r.lang = lang === "ur" ? "ur-PK" : "en-US";
     r.interimResults = false;
@@ -70,7 +89,7 @@ export function useDictation(onText: (text: string) => void, onError: (kind: Dic
     rec.current = r;
     setListening(true);
     try { r.start(); } catch { rec.current = null; setListening(false); }
-  }, [lang]);
+  }, [lang, t]);
 
-  return { supported, listening, toggle };
+  return { supported: supported && !off, listening, toggle };
 }

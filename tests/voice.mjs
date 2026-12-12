@@ -9,6 +9,8 @@ const errs = [];
 async function page(fake) {
   const ctx = await b.newContext({ ...devices["Pixel 7"] });
   const p = await ctx.newPage();
+  p.__asked = 0; p.__yes = true;
+  p.on("dialog", (d) => { p.__asked++; p.__yes ? d.accept() : d.dismiss(); });
   p.on("pageerror", (e) => errs.push(String(e)));
   await p.addInitScript((mode) => {
     window.__lang = null;
@@ -33,12 +35,21 @@ async function page(fake) {
   return p;
 }
 
-// speaks a name into the new-customer form
+// speech goes to the browser vendor: the person is asked first, and "no" means nothing is recorded
 let p = await page("say");
+p.__yes = false;
 await p.getByRole("button", { name: "نیا آرڈر" }).first().click();
 await p.locator("#nm").waitFor();
 await p.getByRole("button", { name: "آواز سے لکھیں" }).click();
+await p.waitForTimeout(400);
+ok("first use asks for permission", p.__asked === 1);
+ok("saying no starts no recognition", (await p.evaluate(() => window.__lang)) === null && (await p.locator("#nm").inputValue()) === "");
+
+// speaks a name into the new-customer form (asked again because it was declined; "yes" is remembered)
+p.__yes = true;
+await p.getByRole("button", { name: "آواز سے لکھیں" }).click();
 await p.waitForFunction(() => document.querySelector("#nm").value === "محمد اکرم");
+ok("permission asked again after a no", p.__asked === 2);
 ok("spoken name typed into the name box", true);
 ok("Urdu recognition language used", (await p.evaluate(() => window.__lang)) === "ur-PK");
 
@@ -51,13 +62,29 @@ await p.evaluate(() => { window.__say = "اکرم"; });
 await p.getByRole("button", { name: "آواز سے لکھیں" }).click();
 await p.waitForFunction(() => document.querySelector(".withmic .inp").value === "اکرم");
 ok("spoken search fills the search box", true);
+ok("a yes is remembered, no second question", p.__asked === 2);
 await p.getByText("محمد اکرم").first().waitFor();
 await p.evaluate(() => { window.__say = "زبیر"; });
 await p.getByRole("button", { name: "آواز سے لکھیں" }).click();
 await p.getByText("کوئی گاہک نہیں ملا").waitFor();
 ok("search by voice filters the list", true);
 
-// English UI -> English recognition language
+// the Settings switch turns voice typing off everywhere
+await p.getByRole("button", { name: "ترتیبات", exact: true }).click();
+await p.getByRole("button", { name: "بند", exact: true }).click();
+await p.getByRole("button", { name: "بند کریں" }).first().click();
+ok("switch off hides the mic in the search box", (await p.getByRole("button", { name: "آواز سے لکھیں" }).count()) === 0);
+await p.getByRole("button", { name: "نیا آرڈر" }).first().click();
+await p.locator("#nm").waitFor();
+ok("switch off hides the mic in the form", (await p.getByRole("button", { name: "آواز سے لکھیں" }).count()) === 0);
+await p.reload();
+await p.getByRole("button", { name: "نیا آرڈر" }).first().click();
+await p.locator("#nm").waitFor();
+ok("the switch survives a reload", (await p.getByRole("button", { name: "آواز سے لکھیں" }).count()) === 0);
+
+// English UI -> English recognition language (a fresh phone that already said yes)
+p = await page("say");
+await p.evaluate(() => localStorage.setItem("darzi-dictate", "on"));
 await p.evaluate(() => localStorage.setItem("darzi-lang", "en")); await p.reload();
 await p.getByRole("button", { name: "Customers", exact: true }).first().click();
 await p.getByRole("button", { name: "Speak to type" }).click();

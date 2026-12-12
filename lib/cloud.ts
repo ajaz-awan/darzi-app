@@ -54,21 +54,32 @@ const oIn = (r: any): OrderRow => ({
   status: r.status, deleted: !!r.deleted, createdAt: Number(r.created_at), updatedAt: Number(r.updated_at),
 });
 
+const PAGE = 1000; // Supabase returns at most 1000 rows per request, so read in pages
+
 function remoteFor(uid: string): Remote {
   const c = sb();
   const fail = (e: { message: string } | null) => {
     if (e) throw new Error(e.message);
   };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function pullAll(table: "customers" | "orders", since: number): Promise<any[]> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const out: any[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await c.from(table).select("*").gt("updated_at", since)
+        .order("updated_at", { ascending: true }).order("id", { ascending: true }).range(from, from + PAGE - 1);
+      fail(error);
+      const rows = data ?? [];
+      out.push(...rows);
+      if (rows.length < PAGE) return out;
+    }
+  }
   return {
     async pullCustomers(since) {
-      const { data, error } = await c.from("customers").select("*").gt("updated_at", since);
-      fail(error);
-      return (data ?? []).map(cIn);
+      return (await pullAll("customers", since)).map(cIn);
     },
     async pullOrders(since) {
-      const { data, error } = await c.from("orders").select("*").gt("updated_at", since);
-      fail(error);
-      return (data ?? []).map(oIn);
+      return (await pullAll("orders", since)).map(oIn);
     },
     async upsertCustomer(r) {
       fail((await c.from("customers").upsert(cOut(uid, r), { onConflict: "user_id,id" })).error);

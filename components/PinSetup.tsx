@@ -58,6 +58,7 @@ export default function PinSetup({ toast }: { toast: (m: string) => void }) {
       ) : (
         <>
           <p className="hint">{on ? t("s.pin.on") : t("s.pin.hint")}</p>
+          <p className="hint">{t("s.pin.note")}</p>
           {on ? (
             <div className="seg">
               <button type="button" className="chip" onClick={() => start("change")}>{t("s.pin.change")}</button>

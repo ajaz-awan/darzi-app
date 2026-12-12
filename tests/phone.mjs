@@ -5,6 +5,7 @@ const base = process.env.BASE || "http://localhost:3100/";
 const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 const ctx = await b.newContext({ ...devices["Pixel 7"], permissions: ["microphone"] });
 const p = await ctx.newPage();
+p.on("dialog", (d) => d.accept());
 const errs = [];
 p.on("pageerror", (e) => errs.push(String(e)));
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) process.exitCode = 1; };

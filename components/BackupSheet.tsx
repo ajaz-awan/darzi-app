@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { Sheet } from "./parts";
 import PinSetup from "./PinSetup";
+import { dictationSetting, setDictation } from "@/lib/dictate";
 import DeletedOrders from "./DeletedOrders";
 import { exportAll, importAll, wipeLocal } from "@/lib/db";
 import { cloudConfigured, currentUser, readSince, runSync, sendReset, signIn, signOut, signUp, storedUid } from "@/lib/cloud";
@@ -36,6 +37,8 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
   const [askOut, setAskOut] = useState(false);
   const [bpw, setBpw] = useState("");
   const [, bump] = useState(0);
+  const [dict, setDict] = useState<"on" | "off" | null>(null);
+  useEffect(() => { setDict(dictationSetting()); }, []);
 
   useEffect(() => {
     currentUser().then((u) => setUser(u?.email ?? null)).catch(() => {});
@@ -43,6 +46,8 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
 
   async function backup() {
     if (bpw && bpw.length < MIN_BACKUP_PW) return toast(t("s.bpw.short"));
+    // a file without a password can be opened by anyone it is sent to: make that a conscious choice
+    if (!bpw && !window.confirm(t("s.bpw.warn"))) return;
     setBusy(true);
     try {
       const blob = await exportAll(bpw || undefined);
@@ -173,6 +178,18 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
       </section>
 
       <PinSetup toast={toast} />
+
+      <section className="card">
+        <h2>{t("s.dict.title")}</h2>
+        <p className="hint">{t("s.dict.hint")}</p>
+        <div className="seg" role="group" aria-label={t("s.dict.title")}>
+          {(["on", "off"] as const).map((v) => (
+            <button type="button" key={v} className={`chip ${(dict ?? "on") === v ? "on" : ""}`} aria-pressed={(dict ?? "on") === v} onClick={() => { setDictation(v); setDict(v); }}>
+              {t(v === "on" ? "s.dict.on" : "s.dict.off")}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="card">
         <h2>{t("s.shop.title")}</h2>

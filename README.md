@@ -75,3 +75,10 @@ includes photos and voice notes. You can protect the file with a password (Setti
 - `next.config.mjs` sets security headers and a Content-Security-Policy (the app may only connect to itself and your Supabase project).
 - Backup files are validated on restore (types, ranges, only image/audio data).
 - Run `npm audit --omit=dev` now and then; keep Next.js updated.
+
+## Privacy and safety switches
+
+- **Voice typing** sends the spoken words to the browser's speech service (for example Google). The app asks once before first use, and Settings has an On/Off switch (Off hides every mic button).
+- **Backup without a password** asks for confirmation first, because anyone holding the file can read it. Set a backup password in Settings to lock the file.
+- **PIN** is only a screen lock for the app. Also set the phone's own screen lock.
+- **A phone that was offline for about a month** compares itself fully with the cloud on its next sync, so an order deleted and purged elsewhere is not brought back.
