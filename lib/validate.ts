@@ -26,6 +26,18 @@ export function cleanCustomer(x: unknown): Omit<Customer, "photo"> | null {
   };
 }
 
+function cleanPayments(v: unknown): Order["payments"] {
+  if (!Array.isArray(v)) return undefined;
+  const out: NonNullable<Order["payments"]> = [];
+  for (const x of v.slice(0, 200)) {
+    const r = x as Record<string, unknown> | null;
+    if (!r || typeof r !== "object") continue;
+    const amount = num(r.amount, 0, 1e8);
+    if (amount > 0) out.push({ at: num(r.at, 0, 4e12), amount });
+  }
+  return out;
+}
+
 export function cleanOrder(x: unknown): Omit<Order, "voice"> | null {
   const r = x as Record<string, unknown> | null;
   if (!r || typeof r !== "object" || !okId(r.id) || !okId(r.customerId)) return null;
@@ -41,6 +53,7 @@ export function cleanOrder(x: unknown): Omit<Order, "voice"> | null {
     due,
     total: num(r.total, 0),
     paid: num(r.paid, 0),
+    payments: cleanPayments(r.payments),
     status: STATUSES.includes(r.status as Status) ? (r.status as Status) : "sewing",
     deleted: r.deleted === true,
     createdAt: num(r.createdAt, Date.now(), 4e12),

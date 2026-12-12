@@ -82,3 +82,11 @@ includes photos and voice notes. You can protect the file with a password (Setti
 - **Backup without a password** asks for confirmation first, because anyone holding the file can read it. Set a backup password in Settings to lock the file.
 - **PIN** is only a screen lock for the app. Also set the phone's own screen lock.
 - **A phone that was offline for about a month** compares itself fully with the cloud on its next sync, so an order deleted and purged elsewhere is not brought back.
+
+## Accounts page (حساب)
+
+- Shows, for the chosen month: suits taken, money received, total billed; plus open orders, the total still owed, who owes what, and a 6-month chart of money received.
+- Money received comes from a per-order payments history (`payments`, with dates). Orders made before it existed count their `paid` amount on the day they were made.
+- **Optional PIN just for this page** (Settings → "حساب کا PIN"), separate from the optional whole-app PIN. The page locks again when you leave it or come back after being away. Forgot it: with a cloud account, the account password removes it; without one, only erasing this phone's records does (restore from a backup file).
+- The customers list and an order's own sheet still show that customer's balance; only the Accounts tab is behind the PIN.
+- **Run `supabase/schema.sql` in the Supabase SQL Editor before using the new version with cloud sync** (it adds the `payments` column; safe to run again).

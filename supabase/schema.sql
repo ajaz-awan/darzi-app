@@ -42,6 +42,9 @@ alter table public.customers add constraint customers_limits check (
   char_length(id) <= 64 and char_length(name) between 1 and 100 and char_length(phone) <= 30
   and (photo_path is null or char_length(photo_path) <= 200)
 );
+-- when each part of the money came in (used for the monthly "earned" figure)
+alter table public.orders add column if not exists payments jsonb not null default '[]'::jsonb;
+
 alter table public.orders drop constraint if exists orders_limits;
 alter table public.orders add constraint orders_limits check (
   char_length(id) <= 64 and char_length(customer_id) <= 64
@@ -50,6 +53,7 @@ alter table public.orders add constraint orders_limits check (
   and status in ('sewing', 'ready', 'delivered')
   and due ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
   and pg_column_size(measures) <= 2000
+  and jsonb_typeof(payments) = 'array' and pg_column_size(payments) <= 30000
   and (voice_path is null or char_length(voice_path) <= 200)
 );
 

@@ -26,6 +26,12 @@ export const DEFAULT_MEASURES: Measures = {
   paincha: 8,
 };
 
+/** One payment received for an order (money in). */
+export interface Payment {
+  at: number; // when the money was received
+  amount: number;
+}
+
 export interface Order {
   id: string;
   customerId: string;
@@ -35,6 +41,8 @@ export interface Order {
   due: string; // YYYY-MM-DD
   total: number;
   paid: number;
+  /** history of payments; older orders have none and are read as one payment of `paid` on the day they were made */
+  payments?: Payment[];
   status: Status;
   deleted?: boolean;
   voicePath?: string; // set once uploaded to cloud

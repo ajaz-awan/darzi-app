@@ -11,7 +11,7 @@ p.on("pageerror", (e) => errs.push(String(e)));
 const ok = (name, cond) => { console.log((cond ? "PASS " : "FAIL ") + name); if (!cond) process.exitCode = 1; };
 
 let uid = "11111111-1111-1111-1111-111111111111";
-const sent = { customers: 0, orders: 0 };
+const sent = { customers: 0, orders: 0, lastOrder: null };
 const session = () => ({
   access_token: "a.b.c", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
   refresh_token: "r", user: { id: uid, aud: "authenticated", email: "t@example.com", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
@@ -24,7 +24,7 @@ await ctx.route("https://fake.supabase.co/**", async (route) => {
   if (u.includes("/auth/v1/logout")) return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
   if (u.includes("/rest/v1/customers") || u.includes("/rest/v1/orders")) {
     const t = u.includes("customers") ? "customers" : "orders";
-    if (req.method() === "POST") { sent[t]++; return route.fulfill({ status: 201, headers: { "access-control-allow-origin": "*" } }); }
+    if (req.method() === "POST") { sent[t]++; if (t === "orders") sent.lastOrder = req.postDataJSON(); return route.fulfill({ status: 201, headers: { "access-control-allow-origin": "*" } }); }
     return json(route, []);
   }
   return json(route, {});
@@ -54,6 +54,7 @@ await p.getByRole("button", { name: "لاگ ان", exact: true }).click();
 await p.getByRole("button", { name: "لاگ آؤٹ", exact: true }).waitFor();
 await p.waitForFunction(() => !!localStorage.getItem("darzi-uid"));
 ok("logged in, synced, account remembered", sent.orders >= 1 && sent.customers >= 1);
+ok("order upload carries the payments history", Array.isArray(sent.lastOrder?.payments));
 
 // log out but keep records
 await p.getByRole("button", { name: "لاگ آؤٹ", exact: true }).click();
@@ -88,6 +89,26 @@ await p.locator("#em").fill("other@example.com"); await p.locator("#pw").fill("a
 await p.getByRole("button", { name: "لاگ ان", exact: true }).click();
 await p.getByRole("button", { name: "لاگ آؤٹ", exact: true }).waitFor();
 ok("other account can log in after erase", true);
+
+// forgot the accounts PIN while logged in: the account password removes it
+await p.locator(".sheet .hbtn").first().click().catch(() => {});
+await p.keyboard.press("Escape");
+await settings();
+const kcard = p.locator("section.card", { hasText: "حساب کا PIN" });
+const type = async (pin) => { for (const d of pin) await p.locator(".key", { hasText: new RegExp(`^${d}$`) }).click(); };
+await kcard.getByRole("button", { name: "PIN لگائیں" }).click();
+await type("2468"); await p.getByText("PIN دوبارہ لکھیں").waitFor();
+await type("2468"); await p.getByText("حساب کا PIN لگا ہوا ہے").waitFor();
+await p.getByRole("button", { name: "بند کریں" }).first().click();
+await p.getByRole("button", { name: "حساب", exact: true }).first().click();
+await p.locator(".kl").waitFor();
+await p.getByRole("button", { name: "PIN بھول گئے؟" }).click();
+await p.getByText("اپنے اکاؤنٹ کا پاس ورڈ لکھیں").waitFor();
+ok("logged in: forgot offers the account password", true);
+await p.locator(".kl input[type=password]").fill("x");
+await p.getByRole("button", { name: "PIN ہٹائیں" }).click();
+await p.locator(".kh-hero").waitFor();
+ok("account password removes the accounts PIN and opens the page", (await p.evaluate(() => localStorage.getItem("darzi-lock-khata"))) === null);
 ok("no page errors", errs.length === 0);
 if (errs.length) console.log(errs);
 await b.close();

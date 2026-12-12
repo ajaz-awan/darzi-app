@@ -25,7 +25,7 @@ await p.waitForSelector(".row");
 
 // set a PIN (mismatch first, then correct)
 await p.getByRole("button", { name: "ترتیبات", exact: true }).click();
-await p.getByRole("button", { name: "PIN لگائیں" }).click();
+await p.getByRole("button", { name: "PIN لگائیں" }).first().click();
 await type("1234"); await p.getByText("PIN دوبارہ لکھیں").waitFor();
 await type("1111"); await p.getByText("PIN میل نہیں کھایا").waitFor();
 ok("mismatching PIN rejected", true);
@@ -65,7 +65,7 @@ ok("forgot PIN: PIN cleared", (await p.evaluate(() => localStorage.getItem("darz
 
 // set again, change it, remove it
 await p.getByRole("button", { name: "ترتیبات", exact: true }).click();
-await p.getByRole("button", { name: "PIN لگائیں" }).click();
+await p.getByRole("button", { name: "PIN لگائیں" }).first().click();
 await type("2222"); await p.getByText("PIN دوبارہ لکھیں").waitFor(); await type("2222");
 await p.getByText("PIN لگا ہوا ہے").waitFor();
 await p.getByRole("button", { name: "PIN بدلیں" }).click();
@@ -78,7 +78,7 @@ await type("3333"); await p.getByRole("button", { name: "ترتیبات", exact:
 ok("changed PIN: old rejected, new works", !(await locked()));
 await p.getByRole("button", { name: "ترتیبات", exact: true }).click();
 await p.getByRole("button", { name: "PIN ہٹائیں" }).click();
-await type("3333"); await p.getByRole("button", { name: "PIN لگائیں" }).waitFor();
+await type("3333"); await p.getByText("ایپ کھولتے وقت 4 ہندسوں").waitFor(); // the app card is back to "off"
 await p.reload(); await p.getByText("ابھی کوئی آرڈر نہیں").waitFor();
 ok("removed PIN: no lock", !(await locked()));
 

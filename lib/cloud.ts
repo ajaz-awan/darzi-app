@@ -44,13 +44,14 @@ const cIn = (r: any): CustomerRow => ({
 });
 const oOut = (uid: string, r: OrderRow) => ({
   user_id: uid, id: r.id, customer_id: r.customerId, count: r.count, measures: r.measures,
-  voice_path: r.voicePath ?? null, due: r.due, total: r.total, paid: r.paid, status: r.status,
+  voice_path: r.voicePath ?? null, due: r.due, total: r.total, paid: r.paid, payments: r.payments ?? [], status: r.status,
   deleted: !!r.deleted, created_at: r.createdAt, updated_at: r.updatedAt,
 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const oIn = (r: any): OrderRow => ({
   id: r.id, customerId: r.customer_id, count: r.count, measures: r.measures,
   voicePath: r.voice_path ?? undefined, due: r.due, total: Number(r.total), paid: Number(r.paid),
+  payments: Array.isArray(r.payments) && r.payments.length ? r.payments : undefined,
   status: r.status, deleted: !!r.deleted, createdAt: Number(r.created_at), updatedAt: Number(r.updated_at),
 });
 

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
+import { withPayment } from "@/lib/ledger";
 import MicButton from "./MicButton";
 import MeasureGrid from "./MeasureGrid";
 import { VoicePlayer, useBlobUrl, useRecorder } from "./parts";
@@ -86,7 +87,7 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
-    const order: Order = {
+    const base: Order = {
       id: uid(),
       customerId: customer.id,
       count,
@@ -94,11 +95,13 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
       voice,
       due: dueDate,
       total: num(total),
-      paid: Math.min(num(adv), num(total) || num(adv)),
+      paid: 0,
       status: "sewing",
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
+    // the advance is the first payment, recorded on the day the order is made
+    const order = withPayment(base, Math.min(num(adv), num(total) || num(adv)));
     onSave(customer, order, !existing);
   }
 

@@ -6,6 +6,8 @@ import NewOrder from "./NewOrder";
 import OrderSheet from "./OrderSheet";
 import BackupSheet, { BACKUP_KEY } from "./BackupSheet";
 import LockScreen from "./LockScreen";
+import Khata from "./Khata";
+import KhataLock from "./KhataLock";
 import MicButton from "./MicButton";
 import NewPassword from "./NewPassword";
 import { Avatar, Sheet, StatusPill, statusOf } from "./parts";
@@ -16,7 +18,8 @@ import { LOCK_AFTER_MS, hasPin } from "@/lib/lock";
 import type { Customer, Order } from "@/lib/types";
 import { dueLabel, money, todayStr, waLink } from "@/lib/util";
 
-type Tab = "today" | "new" | "customers" | "pending";
+type Tab = "today" | "new" | "customers" | "khata";
+type Filter = "ready" | "sewing" | "late" | null;
 const WEEK = 7 * 86400000;
 
 export default function App() {
@@ -35,12 +38,17 @@ export default function App() {
   const [msg, setMsg] = useState("");
   const [q, setQ] = useState("");
   const [locked, setLocked] = useState(() => hasPin());
+  const [khataOpen, setKhataOpen] = useState(false); // accounts page PIN typed (if it has one)
+  const [filter, setFilter] = useState<Filter>(null);
   const [recovering, setRecovering] = useState(false);
   useEffect(() => {
     let away = 0;
     const vis = () => {
       if (document.hidden) away = Date.now();
-      else if (away && Date.now() - away >= LOCK_AFTER_MS && hasPin()) setLocked(true);
+      else if (away && Date.now() - away >= LOCK_AFTER_MS) {
+        if (hasPin()) setLocked(true);
+        setKhataOpen(false); // the accounts page asks again after being away
+      }
     };
     document.addEventListener("visibilitychange", vis);
     return () => document.removeEventListener("visibilitychange", vis);
@@ -155,6 +163,7 @@ export default function App() {
   }
   const go = (tb: Tab) => {
     if (tb === "new") setPresetId(undefined);
+    if (tb !== "khata") setKhataOpen(false); // leaving the accounts page locks it again
     setTab(tb);
   };
 
@@ -163,15 +172,14 @@ export default function App() {
   const nReady = active.filter((o) => o.status === "ready").length;
   const nLate = active.filter((o) => o.status === "sewing" && o.due < today).length;
   const nSewing = active.length - nReady - nLate;
-  const owed = orders.filter((o) => o.total - o.paid > 0).sort((a, b) => a.createdAt - b.createdAt);
-  const totalOwed = owed.reduce((s, o) => s + (o.total - o.paid), 0);
+  const shown = active.filter((o) => (filter === "ready" ? o.status === "ready" : filter === "late" ? o.status === "sewing" && o.due < today : filter === "sewing" ? o.status === "sewing" && o.due >= today : true));
   const balanceOf = (id: string) => orders.filter((o) => o.customerId === id).reduce((s, o) => s + Math.max(0, o.total - o.paid), 0);
 
   const list = customers
     .filter((c) => !q.trim() || c.name.includes(q.trim()) || c.phone.replace(/\s/g, "").includes(q.replace(/\s/g, "")))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 
-  const titles: Record<Tab, string> = { today: t("title.today"), new: t("title.new"), customers: t("title.customers"), pending: t("title.pending") };
+  const titles: Record<Tab, string> = { today: t("title.today"), new: t("title.new"), customers: t("title.customers"), khata: t("title.pending") };
   const openOrder = orderId ? orders.find((o) => o.id === orderId) : undefined;
   const openCust = custId ? byId.get(custId) : undefined;
 
@@ -181,9 +189,7 @@ export default function App() {
     <div className="app">
       <header className="hdr">
         <Logo size={40} />
-        {tab === "pending" ? (
-          <h1><small>{t("pending.total")}</small><span dir="ltr">{money(totalOwed)}</span> <small style={{ display: "inline" }}>{t("rs")}</small></h1>
-        ) : tab === "today" && shop ? (
+        {tab === "today" && shop ? (
           <h1>{shop}<small>{titles.today}</small></h1>
         ) : (
           <h1>{titles[tab]}</h1>
@@ -197,26 +203,29 @@ export default function App() {
         {ready && tab === "today" && (
           <>
             {!shop && (
-              <button type="button" className="banner" style={{ border: 0, textAlign: "start" }} onClick={() => setBackup(true)}>
+              <button type="button" className="banner" style={{ textAlign: "start" }} onClick={() => setBackup(true)}>
                 <Icon n="sliders" />{t("banner.shop")}
               </button>
             )}
             {needBackup && (
-              <button type="button" className="banner" style={{ border: 0, textAlign: "start" }} onClick={() => setBackup(true)}>
+              <button type="button" className="banner" style={{ textAlign: "start" }} onClick={() => setBackup(true)}>
                 <Icon n="save" />{t("banner.backup")}
               </button>
             )}
-            <div className="stats">
-              <div className="stat ok"><Icon n="check" s={24} w={2.6} /><b>{nReady}</b>{t("stat.ready")}</div>
-              <div className="stat warn"><Icon n="scissors" s={24} /><b>{nSewing}</b>{t("stat.sewing")}</div>
-              <div className="stat bad"><Icon n="clock" s={24} /><b>{nLate}</b>{t("stat.late")}</div>
+            <div className="stats" role="group" aria-label={t("list.title")}>
+              {([["ready", nReady, "check", "stat.ready"], ["sewing", nSewing, "scissors", "stat.sewing"], ["late", nLate, "clock", "stat.late"]] as const).map(([k, n, ic, lbl]) => (
+                <button type="button" key={k} className={`stat s-${k} ${filter === k ? "sel" : ""}`} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? null : k)}>
+                  <span className="sl"><Icon n={ic} s={18} w={2.6} />{t(lbl)}</span>
+                  <b>{n}</b>
+                </button>
+              ))}
             </div>
             <h2 className="h2">{t("list.title")}</h2>
             {active.length === 0 && <div className="empty">{t("empty.orders")}</div>}
-            {active.map((o) => {
+            {shown.map((o) => {
               const c = byId.get(o.customerId);
               return (
-                <button type="button" key={o.id} className="row" onClick={() => setOrderId(o.id)}>
+                <button type="button" key={o.id} className={`row st-${statusOf(o).cls}`} onClick={() => setOrderId(o.id)}>
                   <Avatar blob={c?.photo} />
                   <div className="mid">
                     <span className="nm">{c?.name ?? "—"}</span>
@@ -256,27 +265,10 @@ export default function App() {
           </>
         )}
 
-        {ready && tab === "pending" && (
-          <>
-            {owed.length === 0 && <div className="empty">{t("empty.pending")}</div>}
-            {owed.map((o) => {
-              const c = byId.get(o.customerId);
-              const left = o.total - o.paid;
-              return (
-                <div key={o.id} className="row" style={{ flexWrap: "wrap" }}>
-                  <button type="button" className="mid" style={{ border: 0, background: "none", textAlign: "start", padding: 0, minWidth: 120 }} onClick={() => setOrderId(o.id)}>
-                    <span className="nm">{c?.name ?? "—"}</span>
-                    <span className="sub">{dueLabel(o.due, t, locale)}</span>
-                  </button>
-                  <b style={{ fontSize: 26, color: "var(--warn)" }}>{money(left)}</b>
-                  {c?.phone && (
-                    <a className="btn l sm" aria-label={t("remind.aria")} href={waLink(c.phone, t("remind.msg", { name: c.name, n: money(left) }))} target="_blank" rel="noreferrer"><Icon n="wa" s={22} /></a>
-                  )}
-                  <button type="button" className="btn g sm" onClick={() => changeOrder({ ...o, paid: o.total })}><Icon n="check" s={22} w={3} />{t("paid.btn")}</button>
-                </div>
-              );
-            })}
-          </>
+        {ready && tab === "khata" && (
+          hasPin("khata") && !khataOpen
+            ? <KhataLock onUnlock={() => setKhataOpen(true)} />
+            : <Khata orders={orders} customers={customers} onCustomer={(id) => setCustId(id)} />
         )}
       </main>
 
@@ -284,7 +276,7 @@ export default function App() {
         <button type="button" className={tab === "today" ? "on" : ""} onClick={() => go("today")}><Icon n="cal" s={28} />{t("nav.today")}</button>
         <button type="button" className={tab === "new" ? "on add" : "add"} onClick={() => go("new")}><Icon n="plus" s={28} />{t("nav.new")}</button>
         <button type="button" className={tab === "customers" ? "on" : ""} onClick={() => go("customers")}><Icon n="users" s={28} />{t("nav.customers")}</button>
-        <button type="button" className={tab === "pending" ? "on" : ""} onClick={() => go("pending")}><Icon n="wallet" s={28} />{t("nav.pending")}</button>
+        <button type="button" className={tab === "khata" ? "on" : ""} onClick={() => go("khata")}><Icon n="wallet" s={28} />{t("nav.pending")}</button>
       </nav>
 
       {openOrder && (

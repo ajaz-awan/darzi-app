@@ -178,6 +178,7 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
       </section>
 
       <PinSetup toast={toast} />
+      <PinSetup toast={toast} scope="khata" />
 
       <section className="card">
         <h2>{t("s.dict.title")}</h2>

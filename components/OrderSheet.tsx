@@ -4,6 +4,7 @@ import Icon from "./Icon";
 import MeasureGrid from "./MeasureGrid";
 import { Avatar, Sheet, StatusPill, VoicePlayer } from "./parts";
 import { useI18n } from "@/lib/i18n";
+import { withPayment } from "@/lib/ledger";
 import { MEASURE_FIELDS, type Customer, type Measures, type Order, type Status } from "@/lib/types";
 import { dueLabel, money, waLink } from "@/lib/util";
 
@@ -30,7 +31,7 @@ export default function OrderSheet({ order: o, customer: c, onClose, onChange, o
   function addPay() {
     const n = parseFloat(pay.replace(/,/g, ""));
     if (!Number.isFinite(n) || n <= 0) return;
-    onChange({ ...o, paid: Math.min(o.total || n, o.paid + n) });
+    onChange(withPayment(o, n));
     setPay("");
   }
 
@@ -94,7 +95,7 @@ export default function OrderSheet({ order: o, customer: c, onClose, onChange, o
               <input className="inp num" dir="ltr" inputMode="numeric" placeholder={t("o.recv.ph")} aria-label={t("o.recv.aria")} value={pay} onChange={(e) => setPay(e.target.value)} />
               <button type="button" className="btn n sm" onClick={addPay}>{t("o.add")}</button>
             </div>
-            <button type="button" className="btn g" onClick={() => onChange({ ...o, paid: o.total })}><Icon n="check" s={24} w={3} />{t("o.full")}</button>
+            <button type="button" className="btn g" onClick={() => onChange(withPayment(o, left))}><Icon n="check" s={24} w={3} />{t("o.full")}</button>
           </>
         )}
       </section>
