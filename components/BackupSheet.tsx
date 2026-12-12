@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { Sheet } from "./parts";
 import PinSetup from "./PinSetup";
+import DeletedOrders from "./DeletedOrders";
 import { exportAll, importAll, wipeLocal } from "@/lib/db";
 import { cloudConfigured, currentUser, readSince, runSync, sendReset, signIn, signOut, signUp, storedUid } from "@/lib/cloud";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { MIN_BACKUP_PW } from "@/lib/crypt";
+import { MIN_PASSWORD, weakPassword } from "@/lib/password";
 import { ymd } from "@/lib/util";
 
 export const BACKUP_KEY = "darzi-last-backup";
@@ -82,7 +84,8 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
 
   async function login(create: boolean) {
     if (!email.trim() || pw.length < 6) return toast(t("s.err.cred"));
-    if (create && pw.length < 8) return toast(t("s.err.pw8"));
+    if (create && pw.length < MIN_PASSWORD) return toast(t("s.err.pw8"));
+    if (create && weakPassword(pw)) return toast(t("s.err.weak"));
     setBusy(true);
     try {
       const { data, error } = create ? await signUp(email.trim(), pw) : await signIn(email.trim(), pw);
@@ -108,6 +111,10 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
 
   async function forgot() {
     if (!email.trim()) return toast(t("s.err.cred"));
+    // one email per minute, so nobody can use this button to flood an inbox
+    const last = Number(sessionStorage.getItem("darzi-reset-at") ?? 0);
+    if (Date.now() - last < 60_000) return toast(t("s.reset.wait"));
+    sessionStorage.setItem("darzi-reset-at", String(Date.now()));
     setBusy(true);
     try {
       const { error } = await sendReset(email.trim());
@@ -209,6 +216,8 @@ export default function BackupSheet({ onClose, onRestored, onSync, syncing, shop
           )}
         </section>
       )}
+
+      <DeletedOrders onRestored={onRestored} toast={toast} />
 
       <section className="card">
         <h2>{t("s.file")}</h2>

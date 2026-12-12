@@ -60,6 +60,14 @@ includes photos and voice notes. You can protect the file with a password (Setti
 - Never commit `.env.local` (already in `.gitignore`). Never put the Supabase `service_role` key anywhere in this project.
 - After you have created the accounts you need, turn **off** new sign-ups: Supabase -> Authentication -> Sign In / Providers -> "Allow new users to sign up". Otherwise anyone who finds the project URL can create accounts and use your free quota.
 - New accounts need a password of 8+ characters (also set Supabase -> Authentication -> Sign In / Providers -> Email -> minimum password length to 8).
+- **Database limits (supabase/schema.sql):** every person can only read and write their own rows; strangers without a login get nothing;
+  names, phone numbers, prices, dates, statuses and measurement sizes are checked by the database itself; at most 5000 customers and 20000 orders
+  per person; the photo/voice bucket is private, 5 MB per file, pictures and audio only. This was tested on a real Postgres (other users, bad data, flooding).
+  Re-run the whole file after pulling a new version (it is safe to run again).
+- A voice note stops by itself after 90 seconds. If the app ever breaks, a screen offers "Save backup" and "Reload" instead of a blank page.
+- Orders deleted by mistake can be restored from Settings -> "Recently deleted orders" for 30 days. The browser is asked to keep the records even when the phone is low on space.
+- Easy passwords (12345678, password, 11111111 ...) are refused for new accounts, and the reset-email button works once a minute.
+- **Voice typing privacy:** the browser sends what you say to its speech service (Google, in Chrome) to turn it into text. Customer names are therefore heard by that service. Leave the mic button alone if that is not acceptable.
 - **PIN lock** (Settings): a 4-digit PIN is asked when the app opens and after 30 s away. It is stored only as a salted hash and wrong guesses are slowed down. It is a screen lock, not encryption: data on the phone and in backup files is still readable by someone with technical access to the phone, or by whoever receives a backup file.
 - "Forgot PIN" erases this phone's records and logs out of the cloud (cloud copies are untouched), so a stranger cannot use it to get in.
 - Logging out can also erase the records from the phone (one last sync runs first). A phone that still holds one account's records refuses to log in to a different account, so records never mix.

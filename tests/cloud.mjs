@@ -43,6 +43,10 @@ await settings();
 await p.locator("#em").fill("t@example.com"); await p.locator("#pw").fill("abc123");
 await p.getByRole("button", { name: "نیا اکاؤنٹ بنائیں" }).click();
 await p.getByText("کم از کم 8 حروف کا رکھیں").waitFor();
+await p.locator("#pw").fill("12345678");
+await p.getByRole("button", { name: "نیا اکاؤنٹ بنائیں" }).click();
+await p.getByText("بہت آسان ہے").waitFor();
+ok("easy password refused on signup", true);
 ok("signup rejects short password", true);
 
 // login -> sync uploads the order

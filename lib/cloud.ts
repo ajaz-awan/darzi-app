@@ -77,7 +77,7 @@ function remoteFor(uid: string): Remote {
       fail((await c.from("orders").upsert(oOut(uid, r), { onConflict: "user_id,id" })).error);
     },
     async upload(path, blob) {
-      fail((await c.storage.from("media").upload(path, blob, { upsert: true, contentType: blob.type || undefined })).error);
+      fail((await c.storage.from("media").upload(path, blob, { upsert: true, contentType: (blob.type || "").split(";")[0] || undefined })).error);
     },
     async download(path) {
       const { data, error } = await c.storage.from("media").download(path);

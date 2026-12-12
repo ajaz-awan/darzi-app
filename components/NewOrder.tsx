@@ -40,7 +40,7 @@ export default function NewOrder({ customers, orders, presetId, onSave, toast }:
   const [count, setCount] = useState(1);
   const [total, setTotal] = useState("");
   const [adv, setAdv] = useState("");
-  const rec = useRecorder();
+  const rec = useRecorder(setVoice);
   const photoUrl = useBlobUrl(photo);
 
   const existing = customers.find((c) => c.id === custId);

@@ -72,6 +72,8 @@ const ur = {
   "s.pw.changed": "پاس ورڈ بدل گیا", "s.pw.fail": "پاس ورڈ نہیں بدل سکا، دوبارہ کوشش کریں",
   "s.bpw": "بیک اپ فائل کا پاس ورڈ (اختیاری)", "s.bpw.hint": "لکھیں گے تو فائل اسی پاس ورڈ سے لاک ہو گی، اور بحال کرتے وقت بھی یہی لکھنا ہو گا۔ پاس ورڈ بھول گئے تو فائل نہیں کھلے گی۔",
   "s.bpw.short": "فائل کا پاس ورڈ کم از کم 6 حروف کا ہو", "s.bpw.need": "یہ فائل لاک ہے، اوپر اس کا پاس ورڈ لکھیں", "s.bpw.wrong": "فائل کا پاس ورڈ غلط ہے",
+  "s.err.weak": "یہ پاس ورڈ بہت آسان ہے، کوئی مشکل پاس ورڈ رکھیں", "s.reset.wait": "ایک منٹ بعد دوبارہ کوشش کریں",
+  "s.del.title": "حال ہی میں مٹائے ہوئے آرڈر", "s.del.hint": "یہ 30 دن بعد ہمیشہ کے لیے مٹ جاتے ہیں۔ یہاں سے واپس لا سکتے ہیں۔", "s.del.none": "کوئی مٹایا ہوا آرڈر نہیں", "s.del.restore": "واپس لائیں", "s.del.restored": "آرڈر واپس آ گیا",
 } as const;
 
 export type Key = keyof typeof ur;
@@ -144,6 +146,8 @@ const en: Record<Key, string> = {
   "s.pw.changed": "Password changed", "s.pw.fail": "Could not change the password, try again",
   "s.bpw": "Backup file password (optional)", "s.bpw.hint": "If you type one, the file is locked with it and you must type the same password to restore. If you forget it the file cannot be opened.",
   "s.bpw.short": "File password must be at least 6 characters", "s.bpw.need": "This file is locked, type its password above", "s.bpw.wrong": "Wrong file password",
+  "s.err.weak": "That password is too easy to guess, choose a harder one", "s.reset.wait": "Try again in a minute",
+  "s.del.title": "Recently deleted orders", "s.del.hint": "They are removed for good after 30 days. You can bring them back from here.", "s.del.none": "No deleted orders", "s.del.restore": "Restore", "s.del.restored": "Order restored",
 };
 
 const dict: Record<Lang, Record<Key, string>> = { ur, en };

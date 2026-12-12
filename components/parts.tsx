@@ -53,11 +53,17 @@ export function Sheet({ children, onClose }: { children: React.ReactNode; onClos
   );
 }
 
-export function useRecorder() {
+/** A voice note stops by itself after this many seconds. */
+export const MAX_VOICE_SECONDS = 90;
+
+export function useRecorder(onAutoStop?: (b: Blob) => void) {
   const [rec, setRec] = useState(false);
   const mr = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const done = useRef<((b: Blob) => void) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const auto = useRef(onAutoStop);
+  auto.current = onAutoStop;
 
   async function start() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -65,11 +71,17 @@ export function useRecorder() {
     chunks.current = [];
     m.ondataavailable = (e) => chunks.current.push(e.data);
     m.onstop = () => {
+      if (timer.current) clearTimeout(timer.current);
       stream.getTracks().forEach((t) => t.stop());
-      done.current?.(new Blob(chunks.current, { type: m.mimeType || "audio/webm" }));
+      const blob = new Blob(chunks.current, { type: m.mimeType || "audio/webm" });
+      if (done.current) done.current(blob);
+      else auto.current?.(blob); // stopped by the time limit, nobody pressed stop
+      done.current = null;
+      setRec(false);
     };
     m.start();
     mr.current = m;
+    timer.current = setTimeout(() => m.state === "recording" && m.stop(), MAX_VOICE_SECONDS * 1000);
     setRec(true);
   }
   function stop() {

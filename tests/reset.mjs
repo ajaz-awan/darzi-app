@@ -40,6 +40,9 @@ const link = `${base}#access_token=a.b.c&expires_in=3600&refresh_token=r&token_t
   await p.getByRole("button", { name: "پاس ورڈ بھول گئے؟" }).click();
   await p.getByText("ای میل بھیج دی گئی ہے").waitFor();
   ok("reset email requested for that address", seen.recover.length === 1 && seen.recover[0].body.includes("t@example.com"));
+  await p.getByRole("button", { name: "پاس ورڈ بھول گئے؟" }).click();
+  await p.getByText("ایک منٹ بعد دوبارہ کوشش کریں").waitFor();
+  ok("second reset email within a minute is blocked", seen.recover.length === 1);
   ok("link comes back to this app", decodeURIComponent(seen.recover[0].url).includes("redirect_to=" + new URL(base).origin));
 }
 

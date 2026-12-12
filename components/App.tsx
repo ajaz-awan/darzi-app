@@ -121,6 +121,8 @@ export default function App() {
     const online = () => doSync();
     window.addEventListener("online", online);
     navigator.storage?.persist?.().catch(() => {});
+    // ask the browser not to clear the records when the phone runs low on space
+    navigator.storage?.persist?.().catch(() => {});
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Sheet } from "./parts";
 import { setNewPassword, signOut } from "@/lib/cloud";
 import { useI18n } from "@/lib/i18n";
+import { MIN_PASSWORD, weakPassword } from "@/lib/password";
 
 /** Shown after the person opens the reset link from their email. */
 export default function NewPassword({ onDone, toast }: { onDone: () => void; toast: (m: string) => void }) {
@@ -11,7 +12,8 @@ export default function NewPassword({ onDone, toast }: { onDone: () => void; toa
   const [busy, setBusy] = useState(false);
 
   async function save() {
-    if (pw.length < 8) return toast(t("s.err.pw8"));
+    if (pw.length < MIN_PASSWORD) return toast(t("s.err.pw8"));
+    if (weakPassword(pw)) return toast(t("s.err.weak"));
     setBusy(true);
     try {
       const { error } = await setNewPassword(pw);
